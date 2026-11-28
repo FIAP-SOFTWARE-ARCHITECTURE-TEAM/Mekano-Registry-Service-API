@@ -217,23 +217,18 @@ Detalhes em [`docs/07-decisoes-e-riscos.md`](docs/07-decisoes-e-riscos.md).
 ## 10. Testes e Postman
 
 ```bash
-./mvnw -B verify          # build completo + testes
-./mvnw test -pl registry-domain      # VOs e entidades (<3s)
+./mvnw -B verify          # build completo + testes + JaCoCo
+./mvnw test -pl registry-domain      # VOs, entidades e comandos
 ./mvnw test -pl registry-application # services com Mockito
-./mvnw test -pl registry-infrastructure # repositórios com H2
+./mvnw test -pl registry-infrastructure # repositorios/mappers/seed com H2
 ./mvnw test -pl registry-rest        # REST Assured + health/OpenAPI
 ```
 
-- Testes unitários, de integração e de REST seguem o padrão do monólito.
-- Integração e REST usam H2 em memória (`MODE=PostgreSQL`) para não depender de Docker no build.
-- O teste do seed reaplica V5 e confirma os seis registros sem duplicação; V1–V5 foram verificadas em PostgreSQL 16 descartável.
-- A coleção Postman base usa o environment `Mekano Registry Local` e pode ser executada em modo somente leitura após aplicar o seed.
-- Coleção: [`docs/postman/Mekano-Registry.postman_collection.json`](docs/postman/Mekano-Registry.postman_collection.json).
+- Suíte atual cobre domínio, aplicação, infraestrutura e REST no escopo Registry (`/api/v4`), incluindo CRUD, filtros/paginação, soft delete/reativação, batch interno e seed.
+- Integração e REST usam H2 em memória (`MODE=PostgreSQL`) para não depender de Docker no build; CI executa `./mvnw -B verify` e publica `**/target/site/jacoco/**`.
+- Coleção Postman: [`docs/postman/Mekano-Registry.postman_collection.json`](docs/postman/Mekano-Registry.postman_collection.json).
 - Environment: [`docs/postman/Mekano-Registry-Local.postman_environment.json`](docs/postman/Mekano-Registry-Local.postman_environment.json).
-- A **migração completa dos testes automatizados** das pastas `/test` do monólito e a expansão final dos cenários Postman serão feitas na branch:
-  - `test/sprint-5-testes-e-postman`
-- Durante os sprints 1–4, cada PR mantém o build verde com testes mínimos das novas classes.
-- Estratégia completa em [`docs/05-testes-e-postman.md`](docs/05-testes-e-postman.md).
+- A migração do monólito foi feita por **paridade de comportamento no escopo Registry**: testes fora de escopo (OS/orçamento/pagamento/NF/estoque/auth/auditoria/FaultTolerance) não foram copiados; gaps e mapeamentos estão em [`docs/05-testes-e-postman.md`](docs/05-testes-e-postman.md).
 
 ### E2E Registry + Supplies
 

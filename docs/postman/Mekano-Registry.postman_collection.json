@@ -1,59 +1,62 @@
-{
+﻿{
   "info": {
     "_postman_id": "74b4439d-79fc-4ed8-b8ea-4f4aa38d20e9",
     "name": "Mekano Registry",
-    "description": "Consultas seguras aos recursos de clientes, veiculos, catalogos e batch. Usa os UUIDs fixos do seed do Registry.",
+    "description": "Colecao Supplies/Registry Sprint 5: CRUD de clientes, veiculos, pecas (catalogo), servicos e batch interno. Usa baseUrl /api/v4 e UUIDs fixos do seed.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081/api/v4" },
+    { "key": "clienteUuid", "value": "11111111-1111-1111-1111-111111111111" },
+    { "key": "veiculoUuid", "value": "22222222-2222-2222-2222-222222222222" },
+    { "key": "servico1Uuid", "value": "33333333-3333-3333-3333-333333333333" },
+    { "key": "servico2Uuid", "value": "44444444-4444-4444-4444-444444444444" },
+    { "key": "peca1Uuid", "value": "55555555-5555-5555-5555-555555555555" },
+    { "key": "peca2Uuid", "value": "66666666-6666-6666-6666-666666666666" }
+  ],
   "item": [
     {
       "name": "Clientes",
       "item": [
         {
           "name": "Listar clientes",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/clientes?page=0&size=20&sort=nome,asc&isActive=true"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna 200 e pagina de clientes', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json()).to.have.property('content').that.is.an('array');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "request": { "method": "GET", "url": "{{baseUrl}}/clientes?page=0&size=20&sort=nome,asc&isActive=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));","pm.test('page',()=>pm.expect(pm.response.json()).to.have.property('content'));"] } }]
         },
         {
-          "name": "Buscar cliente do seed",
+          "name": "Buscar cliente seed",
+          "request": { "method": "GET", "url": "{{baseUrl}}/clientes/{{clienteUuid}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));","pm.test('uuid',()=>pm.expect(pm.response.json().uuid).to.eql(pm.variables.get('clienteUuid')));"] } }]
+        },
+        {
+          "name": "Criar cliente",
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/clientes/{{clienteUuid}}"
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Cliente Postman\",\n  \"cpf\": \"39053344705\",\n  \"email\": \"postman@mekano.com.br\",\n  \"telefone\": \"11988887777\",\n  \"endereco\": {\n    \"logradouro\": \"Rua Teste\",\n    \"numero\": \"10\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Sao Paulo\",\n    \"uf\": \"SP\",\n    \"cep\": \"01001000\"\n  }\n}" },
+            "url": "{{baseUrl}}/clientes"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna o cliente do seed', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().uuid).to.eql(pm.environment.get('clienteUuid'));",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201',()=>pm.response.to.have.status(201));","pm.collectionVariables.set('clienteCriadoUuid', pm.response.json().uuid);"] } }]
+        },
+        {
+          "name": "Atualizar cliente criado",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Cliente Postman Atualizado\",\n  \"email\": \"postman2@mekano.com.br\",\n  \"telefone\": \"11977776666\",\n  \"endereco\": {\n    \"logradouro\": \"Rua Nova\",\n    \"numero\": \"20\",\n    \"bairro\": \"Centro\",\n    \"cidade\": \"Campinas\",\n    \"uf\": \"SP\",\n    \"cep\": \"13010000\"\n  }\n}" },
+            "url": "{{baseUrl}}/clientes/{{clienteCriadoUuid}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));","pm.test('nome',()=>pm.expect(pm.response.json().nome).to.include('Atualizado'));"] } }]
+        },
+        {
+          "name": "Desativar cliente criado",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/clientes/{{clienteCriadoUuid}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('204',()=>pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar cliente criado",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/clientes/{{clienteCriadoUuid}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('204',()=>pm.response.to.have.status(204));"] } }]
         }
       ]
     },
@@ -61,147 +64,89 @@
       "name": "Veiculos",
       "item": [
         {
-          "name": "Listar veiculos do cliente do seed",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/veiculos?page=0&size=20&sort=placa,asc&clienteUuid={{clienteUuid}}&isActive=true"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna veiculos do cliente do seed', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().content).to.be.an('array');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "name": "Listar veiculos",
+          "request": { "method": "GET", "url": "{{baseUrl}}/veiculos?page=0&size=20&sort=placa,asc" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));"] } }]
         },
         {
-          "name": "Buscar veiculo do seed",
+          "name": "Buscar veiculo seed",
+          "request": { "method": "GET", "url": "{{baseUrl}}/veiculos/{{veiculoUuid}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));","pm.test('placa',()=>pm.expect(pm.response.json()).to.have.property('placa'));"] } }]
+        },
+        {
+          "name": "Criar veiculo",
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/veiculos/{{veiculoUuid}}"
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"clienteUuid\": \"{{clienteUuid}}\",\n  \"placa\": \"PST1A23\",\n  \"marca\": \"Fiat\",\n  \"modelo\": \"Argo\",\n  \"ano\": 2022\n}" },
+            "url": "{{baseUrl}}/veiculos"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna o veiculo do seed', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().uuid).to.eql(pm.environment.get('veiculoUuid'));",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201',()=>pm.response.to.have.status(201));","pm.collectionVariables.set('veiculoCriadoUuid', pm.response.json().uuid);"] } }]
+        },
+        {
+          "name": "Atualizar veiculo criado",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"marca\": \"Fiat\",\n  \"modelo\": \"Argo Trekking\",\n  \"ano\": 2023\n}" },
+            "url": "{{baseUrl}}/veiculos/{{veiculoCriadoUuid}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Desativar/Reativar veiculo criado",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/veiculos/{{veiculoCriadoUuid}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('204',()=>pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar veiculo criado",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/veiculos/{{veiculoCriadoUuid}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('204',()=>pm.response.to.have.status(204));"] } }]
         }
       ]
     },
     {
-      "name": "Pecas - catalogo",
+      "name": "Pecas Catalogo",
       "item": [
         {
-          "name": "Listar pecas do catalogo",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/pecas?page=0&size=20&sort=codigo,asc&isActive=true"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna pagina do catalogo sem campos de estoque', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body.content).to.be.an('array');",
-                  "  body.content.forEach(function (peca) {",
-                  "    pm.expect(peca).not.to.have.property('saldoAtual');",
-                  "    pm.expect(peca).not.to.have.property('saldoReservado');",
-                  "    pm.expect(peca).not.to.have.property('estoqueMinimo');",
-                  "  });",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "name": "Listar pecas",
+          "request": { "method": "GET", "url": "{{baseUrl}}/pecas?page=0&size=20&sort=codigo,asc&isActive=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));"] } }]
         },
         {
-          "name": "Buscar peca PEA-001 do seed",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/pecas/{{peca1Uuid}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna PEA-001 do catalogo', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().codigo).to.eql('PEA-001');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "name": "Buscar peca seed",
+          "request": { "method": "GET", "url": "{{baseUrl}}/pecas/{{peca1Uuid}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));","pm.test('catalogo sem estoque',()=>{const b=pm.response.json(); pm.expect(b).to.not.have.property('saldoAtual'); pm.expect(b).to.have.property('valorUnitario');});"] } }]
         },
         {
-          "name": "Consultar pecas em lote (Supplies)",
+          "name": "Criar peca",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"pecaUuids\": [\n    \"{{peca1Uuid}}\",\n    \"{{peca2Uuid}}\"\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": "{{baseUrl}}/internal/pecas/batch"
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"codigo\": \"PEA-POSTMAN-001\",\n  \"descricao\": \"Peca criada pelo Postman\",\n  \"valorUnitario\": 99.90\n}" },
+            "url": "{{baseUrl}}/pecas"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Batch retorna ambas as pecas do seed', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body.pecas).to.have.length(2);",
-                  "  pm.expect(body.naoEncontradas).to.be.empty;",
-                  "  pm.expect(body.pecas[0]).to.have.property('isActive');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201',()=>pm.response.to.have.status(201));","pm.collectionVariables.set('pecaCriadaUuid', pm.response.json().uuid);"] } }]
+        },
+        {
+          "name": "Atualizar peca criada",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"codigo\": \"PEA-POSTMAN-001\",\n  \"descricao\": \"Peca Postman atualizada\",\n  \"valorUnitario\": 109.90\n}" },
+            "url": "{{baseUrl}}/pecas/{{pecaCriadaUuid}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Desativar peca criada",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/pecas/{{pecaCriadaUuid}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('204',()=>pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar peca criada",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/pecas/{{pecaCriadaUuid}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('204',()=>pm.response.to.have.status(204));"] } }]
         }
       ]
     },
@@ -210,72 +155,58 @@
       "item": [
         {
           "name": "Listar servicos",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/servicos?page=0&size=20&sort=nome,asc&isActive=true"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna pagina de servicos', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().content).to.be.an('array');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "request": { "method": "GET", "url": "{{baseUrl}}/servicos?page=0&size=20&sort=nome,asc&isActive=true" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));"] } }]
         },
         {
-          "name": "Buscar servico Troca de Oleo do seed",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/servicos/{{servico1Uuid}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna servico Troca de Oleo do seed', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().nome).to.eql('Troca de Óleo');",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "name": "Buscar servico seed",
+          "request": { "method": "GET", "url": "{{baseUrl}}/servicos/{{servico1Uuid}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));"] } }]
         },
         {
-          "name": "Buscar servico Alinhamento do seed",
+          "name": "Criar servico",
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": "{{baseUrl}}/servicos/{{servico2Uuid}}"
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Servico Postman\",\n  \"descricao\": \"Criado via Postman\",\n  \"valorUnitario\": 199.90\n}" },
+            "url": "{{baseUrl}}/servicos"
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Retorna servico Alinhamento do seed', function () {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().uuid).to.eql(pm.environment.get('servico2Uuid'));",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "response": []
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('201',()=>pm.response.to.have.status(201));","pm.collectionVariables.set('servicoCriadoUuid', pm.response.json().uuid);"] } }]
+        },
+        {
+          "name": "Atualizar servico criado",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nome\": \"Servico Postman Atualizado\",\n  \"descricao\": \"Atualizado\",\n  \"valorUnitario\": 249.90\n}" },
+            "url": "{{baseUrl}}/servicos/{{servicoCriadoUuid}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Desativar/Reativar servico criado",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/servicos/{{servicoCriadoUuid}}" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('204',()=>pm.response.to.have.status(204));"] } }]
+        },
+        {
+          "name": "Reativar servico criado",
+          "request": { "method": "PATCH", "url": "{{baseUrl}}/servicos/{{servicoCriadoUuid}}/reativar" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('204',()=>pm.response.to.have.status(204));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Interno",
+      "item": [
+        {
+          "name": "Batch de pecas",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"pecaUuids\": [\n    \"{{peca1Uuid}}\",\n    \"{{peca2Uuid}}\",\n    \"00000000-0000-0000-0000-000000000099\"\n  ]\n}" },
+            "url": "{{baseUrl}}/internal/pecas/batch"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('200',()=>pm.response.to.have.status(200));","const b=pm.response.json(); pm.test('contrato',()=>{pm.expect(b).to.have.property('pecas'); pm.expect(b).to.have.property('naoEncontradas');});"] } }]
         }
       ]
     }

@@ -71,4 +71,49 @@ class ClienteTest {
 
         assertThat(cliente.getIsActive()).isFalse();
     }
+
+    @Test
+    void deveRejeitarCpfInvalido() {
+        assertThatThrownBy(() -> Cliente.create(
+                "Maria", "00000000000", "maria@example.com", null,
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000"))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(400));
+    }
+
+    @Test
+    void deveRejeitarEmailInvalido() {
+        assertThatThrownBy(() -> Cliente.create(
+                "Maria", CPF_VALIDO, "email-invalido", null,
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000"))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(400));
+    }
+
+    @Test
+    void deveRejeitarTelefoneInvalido() {
+        assertThatThrownBy(() -> Cliente.create(
+                "Maria", CPF_VALIDO, "maria@example.com", "123",
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000"))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(400));
+    }
+
+    @Test
+    void deveCriarClienteSemTelefone() {
+        Cliente cliente = Cliente.create(
+                "Maria", CPF_VALIDO, "maria@example.com", "   ",
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000");
+
+        assertThat(cliente.getTelefone()).isNull();
+    }
+
+    @Test
+    void reconstituteDevePreservarIdECreatedAt() {
+        java.util.UUID id = java.util.UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+        java.time.LocalDateTime createdAt = java.time.LocalDateTime.of(2026, 1, 15, 10, 30, 0);
+
+        Cliente cliente = Cliente.reconstitute(id, "Maria", CPF_VALIDO, "maria@example.com", "11999999999",
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000", createdAt, true);
+
+        assertThat(cliente.getId()).isEqualTo(id);
+        assertThat(cliente.getCreatedAt()).isEqualTo(createdAt);
+    }
 }

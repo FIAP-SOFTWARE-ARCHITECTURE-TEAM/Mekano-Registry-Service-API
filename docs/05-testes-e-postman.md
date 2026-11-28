@@ -24,100 +24,119 @@ Tipos de teste:
 
 ## 2. Migração dos testes do monólito
 
-Origem: `../Mekano-API/*/src/test`.
+Origem: `../Mekano-API/*/src/test`. A migração foi feita por **paridade de comportamento no escopo Registry** (não cópia literal), preservando `/api/v4`, `com.fiap.mekano.registry.*` e sem domínios fora do escopo.
 
 ### 2.1 Domínio (`mekano-domain/src/test`)
 
-| Teste de origem | Destino no Registry | Observação |
-|---|---|---|
-| `ClienteTest` | `registry-domain` | Migrar integralmente |
-| `VeiculoTest` | `registry-domain` | Migrar integralmente |
-| `PecaTest` | `registry-domain` | Migrar **somente catálogo**; remover testes de saldo/reserva |
-| `ServicoTest` | `registry-domain` | Migrar integralmente |
-| `CpfTest` | `registry-domain` | Migrar integralmente |
-| `EmailTest` | `registry-domain` | Migrar integralmente |
-| `EnderecoTest` | `registry-domain` | Migrar integralmente |
-| `PlacaVeiculoTest` | `registry-domain` | Migrar integralmente |
-| `TelefoneTest` | `registry-domain` | Migrar integralmente |
-| `DomainRecordsTest` | `registry-domain` | Adaptar aos records do Registry |
-
-**Não migrar:** `NfEntradaTest`, `RequisicaoCompraTest`, `OrcamentoTest`, `OrdemDeServico*`, `ItemOrcamentoTest`, `UserTest`, eventos de OS/pagamento.
+| Teste de origem | Destino no Registry | Status | Observação |
+|---|---|---|---|
+| `ClienteTest` | `registry-domain` | ✅ Adaptado | Invariantes, CPF/email/telefone/endereço, reconstituição. |
+| `VeiculoTest` | `registry-domain` | ✅ Adaptado | Placa normalizada, cliente, marca/modelo/ano, reconstituição. |
+| `PecaTest` | `registry-domain` | ✅ Adaptado | **Somente catálogo**; sem saldo/reserva/estoque mínimo. |
+| `ServicoTest` | `registry-domain` | ✅ Adaptado | Valor, descrição opcional, isActive/reconstituição. |
+| `valueobject/*` | `registry-domain` | ✅ Já existente | CPF, Email, Telefone, Endereco, PlacaVeiculo. |
+| `DomainRecordsTest` | `registry-domain` | ✅ Adicionado | Records/comandos do Registry (`Create/Update*Command`, `EnderecoCommand`). |
 
 ### 2.2 Application (`mekano-application/src/test`)
 
-| Teste de origem | Destino no Registry | Observação |
-|---|---|---|
-| `ClienteServiceTest` | `registry-application` | Migrar integralmente |
-| `VeiculoServiceTest` | `registry-application` | Migrar integralmente |
-| `PecaServiceTest` | `registry-application` | Migrar somente catálogo |
-| `ServicoServiceTest` | `registry-application` | Migrar integralmente |
-
-**Não migrar:** `RequisicaoCompraServiceTest`, `NfEntradaServiceTest`, `OrcamentoServiceTest`, `OrdemDeServicoServiceTest`, `MockPaymentServiceTest`, `WhatsApp*`, `Auth*`, `AdminUserServiceTest`, `OsAudit*`, `CobrancaEmitidaListenerTest`.
+| Teste de origem | Destino no Registry | Status | Observação |
+|---|---|---|---|
+| `ClienteServiceTest` | `registry-application` | ✅ Adaptado | Criar/atualizar/buscar/desativar/reativar, 404/409, update de inativo. |
+| `VeiculoServiceTest` | `registry-application` | ✅ Adaptado | Vincular cliente, placa duplicada, update de inativo, paginação/filtros. |
+| `PecaServiceTest` | `registry-application` | ✅ Adaptado | Catálogo, sem movimentação de estoque. |
+| `ServicoServiceTest` | `registry-application` | ✅ Adaptado | CRUD, nome duplicado, reativação em conflito. |
+| `event/*` relacionado a cadastro | N/A | ⚪ Não aplicável | Registry atual não publica eventos de cadastro. |
 
 ### 2.3 Infrastructure (`mekano-infrastructure/src/test`)
 
-| Teste de origem | Destino no Registry | Observação |
-|---|---|---|
-| `ClienteRepositoryImplTest` | `registry-infrastructure` | Migrar integralmente |
-| `VeiculoRepositoryImplTest` | `registry-infrastructure` | Migrar integralmente |
-| `PecaRepositoryImplTest` | `registry-infrastructure` | Migrar somente catálogo |
-| `ServicoRepositoryImplTest` | `registry-infrastructure` | Migrar integralmente |
-| `EnderecoMapperTest` | `registry-infrastructure` | Migrar integralmente |
-| `AuditoriaListenerTest` | `registry-infrastructure` | Migrar integralmente |
-| `AuditoriaListenerIntegrationTest` | `registry-infrastructure` | Migrar integralmente |
-| `AuditoriaOrigemTest` | `registry-infrastructure` | Migrar integralmente |
-
-**Não migrar:** `NfEntradaRepositoryImplTest`, `RequisicaoCompraRepositoryImplTest`, `OrcamentoRepositoryImplTest`, `OrdemDeServicoRepositoryImplTest`, `SlaExpiryJobTest`, `PecaOrcamentoObserverTest`, `EstoqueMinimoObserverTest`, `WhatsApp*`, `Pagamento*`, `OS*`, `RefreshToken*`, `User*`.
+| Teste de origem | Destino no Registry | Status | Observação |
+|---|---|---|---|
+| `ClienteRepositoryImplTest` | `registry-infrastructure` | ✅ Já existente | `@QuarkusTest` + H2 `MODE=PostgreSQL`. |
+| `VeiculoRepositoryImplTest` | `registry-infrastructure` | ✅ Já existente | FK cliente, filtro por cliente/placa. |
+| `PecaRepositoryImplTest` | `registry-infrastructure` | ✅ Já existente | Catálogo; sem saldo/estoque mínimo; batch/findAll. |
+| `ServicoRepositoryImplTest` | `registry-infrastructure` | ✅ Já existente | CRUD, nome duplicado, reativação. |
+| `EnderecoMapperTest` | N/A | ⚪ Não aplicável | Registry não possui `EnderecoMapper` dedicado; mapeamento coberto por entity/DTO mappers e testes de persistência/REST. |
+| `audit/AuditoriaListener*` | N/A | ⚠️ Gap documentado | Registry não possui infraestrutura de auditoria (`AuditoriaListener/Origem/Context/audit fields`). Sem migração sem infra equivalente. |
 
 ### 2.4 REST (`mekano-rest/src/test`)
 
-| Teste de origem | Destino no Registry | Observação |
+| Teste de origem | Destino no Registry | Status | Observação |
+|---|---|---|---|
+| `ClienteResourceTest` | `registry-rest` | ✅ Já existente | `/api/v4/clientes`, CRUD, filtros, Problem Details. |
+| `VeiculoResourceTest` | `registry-rest` | ✅ Já existente | `/api/v4/veiculos`, CRUD, validações, 404/409. |
+| `VeiculoGetResourceTest` | `registry-rest` | ✅ Coberto | Cobertura equivalente em `VeiculoResourceTest` (GET ativo/inexistente/inativo após delete). |
+| `PecaResourceTest` | `registry-rest` | ✅ Já existente | `/api/v4/pecas`; **sem estoque**. |
+| `ServicoResourceTest` | `registry-rest` | ✅ Já existente | `/api/v4/servicos`. |
+| `FaultToleranceTest` (partes aplicáveis) | N/A | ⚠️ Gap documentado | Registry atual não declara anotações/políticas Fault Tolerance equivalentes nas operações Registry. |
+| `AuditoriaAuditFieldsTest` | N/A | ⚠️ Gap documentado | Sem campos/infra de auditoria expostos no Registry. |
+
+## 3. Novos testes obrigatórios
+
+| Teste | Responsabilidade | Status |
 |---|---|---|
-| `ClienteResourceTest` | `registry-rest` | Adaptar path para `/api/v4` |
-| `VeiculoResourceTest` | `registry-rest` | Adaptar path para `/api/v4` |
-| `VeiculoGetResourceTest` | `registry-rest` | Adaptar path para `/api/v4` |
-| `PecaResourceTest` | `registry-rest` | Adaptar path e remover campos de estoque |
-| `ServicoResourceTest` | `registry-rest` | Adaptar path para `/api/v4` |
-| `FaultToleranceTest` / `VeiculoFaultToleranceTest` | `registry-rest` | Migrar apenas cenários de cliente/veículo/peça/serviço |
-| `AuditoriaAuditFieldsTest` | `registry-rest` | Adaptar entidades do Registry |
+| `PecaBatchResourceTest` | Endpoint interno retorna encontradas/não encontradas/validações | ✅ Existente |
+| `PecaBatchContractTest` | Contrato consumido pelo Supplies | ✅ Coberto por `PecaBatchResourceTest` + `scripts/Test-RegistrySuppliesE2E.ps1` (contrato externo no repo Supplies) |
+| `SeedDataMigrationTest` | UUIDs fixos e idempotência | ✅ Existente |
+| `OpenApiCatalogTest` | `/api/v4` e schemas corretos | ✅ Coberto por `ObservabilityTest` (`/q/openapi` contém `/api/v4`) |
 
-**Não migrar:** `RequisicaoCompraResourceTest`, `NfEntradaResourceTest`, `AlertaResourceTest`, `Orcamento*`, `OrdemDeServico*`, `Pagamento*`, `AdminUser*`, `WebhookEvolution*`, `LiberadoParaExecucaoTest`, `OsAuditResourceTest`, `ObservabilityEndpointsTest` (recriar se necessário), `ClasspathDiagnosticTest`.
+## 4. Postman
 
----
-
-## 3. Migração do Postman
-
-Os artefatos base do Sprint 3 estão em:
+Arquivos:
 
 - `docs/postman/Mekano-Registry.postman_collection.json`
 - `docs/postman/Mekano-Registry-Local.postman_environment.json`
 
-Importe ambos no Postman e selecione o environment **Mekano Registry Local**. A coleção usa `baseUrl` e UUIDs fixos do seed e contém consultas de leitura e a chamada do batch interno para evitar alterar os dados seeded.
+Estado Sprint 5:
 
-As requisições de criação/alteração e a migração integral dos cenários Newman da coleção original permanecem no escopo da branch final `test/sprint-5-testes-e-postman`. A coleção base do Sprint 3 não contém operações destrutivas.
+- `baseUrl=http://localhost:8081/api/v4`.
+- Variáveis/UUIDs do seed: `clienteUuid`, `veiculoUuid`, `servico1Uuid`, `servico2Uuid`, `peca1Uuid`, `peca2Uuid`.
+- Pastas: Clientes, Veículos, Peças Catálogo, Serviços, Interno (Batch). Health/Metrics permanecem em endpoints Quarkus fora da coleção de negócio.
+- Cenários CRUD básicos com testes de status e captura de UUID criado; batch inclui contrato `pecas/naoEncontradas`.
+- **Validação executada nesta sessão:** JSON parse OK. Execução Newman/E2E contra instância ativa não executada (requer API+DB/seed no ar).
 
----
+## 5. CI e cobertura
 
-## 4. CI e cobertura
+CI executa:
 
-- Workflow: `.github/workflows/ci.yml`.
-- Comando: `mvn -B verify`.
-- PostgreSQL real via Dev Services/Testcontainers.
-- JaCoCo configurado no POM pai.
-- Cobertura mínima sugerida:
-  - domínio e application: 80% de linhas;
-  - infrastructure/rest: conforme viabilidade dos testes de integração.
-- Falha de teste quebra o build.
+```bash
+./mvnw -B verify
+```
 
----
+Cobertura:
 
-## 5. Critérios de aceite da branch final
+- JaCoCo configurado no parent POM (`prepare-agent` + `report`).
+- Workflow publica `**/target/site/jacoco/**`.
+- Sem `jacoco:check` com threshold rígido neste sprint; meta sugerida permanece 80% em domain/application.
 
-- [ ] Todos os testes migrados e verdes.
-- [ ] Nenhum teste de domínio fora do escopo do Registry.
-- [ ] Paths `/api/v4` em todos os testes REST.
-- [ ] Postman do Registry executável com o seed.
-- [ ] CI rodando a suíte completa.
-- [ ] Cobertura configurada.
-- [ ] Documentação atualizada.
-- [ ] PR `test/sprint-5-testes-e-postman → main` mergeado após o Sprint 4.
+## 6. Critérios de conclusão
+
+- [x] Testes do escopo Registry migrados/adaptados por paridade de comportamento.
+- [x] Nenhum teste de domínio fora do escopo adicionado.
+- [x] Postman/ambiente atualizados para `/api/v4` e seeds fixos.
+- [ ] Suíte completa `./mvnw -B verify` executada e verde (pendente execução final nesta branch).
+- [ ] Postman/Newman validado contra instância ativa com seed.
+- [x] Gaps não aplicáveis documentados (auditoria, fault tolerance, mapper auditoria).
+
+## 7. Status Sprint 5 (execução)
+
+**Data:** 2026-11-28  
+**Branch:** `test/sprint-5-testes-e-postman`
+
+### Executado
+
+- Adicionado `DomainRecordsTest` no `registry-domain`.
+- Ampliados testes de domínio/aplicação: `ClienteTest`, `VeiculoTest`, `ServicoTest`, `ClienteServiceTest`, `VeiculoServiceTest` (casos de invalidação, reconstituição, update de inativo).
+- Postman collection expandida para CRUD de clientes/veículos/peças/serviços + batch interno, mantendo seed UUIDs e `baseUrl` `/api/v4`.
+- README/docs atualizados para refletir estado Sprint 5 e gaps.
+
+### Verificação
+
+- ✅ `./mvnw -pl registry-domain,registry-application -DskipITs "-Dsurefire.failIfNoSpecifiedTests=false" "-Dtest=DomainRecordsTest,ClienteTest,VeiculoTest,PecaTest,ServicoTest,*ServiceTest" test` — **BUILD SUCCESS** (Domain 29/0/0, Application 27/0/0).
+- ⚠️ `./mvnw -B verify` completo — **não executado nesta sessão**.
+- ⚠️ Newman/E2E Postman com Registry ativo/seed — **não executado nesta sessão**.
+
+### Gaps / decisões
+
+- **Auditoria/Fault Tolerance:** testes do monólito não migrados porque o Registry não possui infraestrutura/anotações equivalentes; manter documentado, não criar teste fake.
+- **Peça estoque:** qualquer teste de saldo/reserva/estoque mínimo do monólito foi excluído; Registry cobre apenas catálogo.
+- **Contrato batch com Supplies:** cobertura local via `PecaBatchResourceTest`; contrato ponta-a-ponta coberto no repo Supplies/E2E isolado.
