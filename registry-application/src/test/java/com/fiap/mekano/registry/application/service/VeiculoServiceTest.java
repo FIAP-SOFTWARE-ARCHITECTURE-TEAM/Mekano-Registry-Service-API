@@ -166,6 +166,21 @@ class VeiculoServiceTest {
     }
 
     @Test
+    void deveAtualizarVeiculoInativoSemTratarComoInexistente() {
+        Veiculo inativo = Veiculo.reconstitute(
+                UUID.randomUUID(), UUID.randomUUID(), PLACA, "Volkswagen", "Gol", 2020,
+                LocalDateTime.now(), false);
+        when(veiculoRepository.findById(inativo.getId())).thenReturn(Optional.of(inativo));
+        when(veiculoRepository.update(any(Veiculo.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Veiculo atualizado = veiculoService.update(inativo.getId(),
+                new UpdateVeiculoCommand("VW", "Polo", 2021));
+
+        assertThat(atualizado.getModelo()).isEqualTo("Polo");
+        assertThat(atualizado.getIsActive()).isFalse();
+    }
+
+    @Test
     void naoDeveReativarVeiculoQuandoPlacaJaPertenceAOutroAtivo() {
         Veiculo inativo = Veiculo.reconstitute(
                 UUID.randomUUID(), UUID.randomUUID(), PLACA, "Volkswagen", "Gol", 2020,

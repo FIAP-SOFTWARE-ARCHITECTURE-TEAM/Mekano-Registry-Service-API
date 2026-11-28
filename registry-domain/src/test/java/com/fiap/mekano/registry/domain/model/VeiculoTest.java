@@ -38,4 +38,27 @@ class VeiculoTest {
         assertThat(veiculo.getPlaca().getValue()).isEqualTo("ABC1234");
         assertThat(veiculo.getIsActive()).isFalse();
     }
+
+    @Test
+    void createDeveGerarIdsDistintos() {
+        UUID clienteUuid = UUID.randomUUID();
+        Veiculo v1 = Veiculo.create(clienteUuid, "ABC1D23", "VW", "Gol", 2020);
+        Veiculo v2 = Veiculo.create(clienteUuid, "DEF4E56", "VW", "Polo", 2021);
+
+        assertThat(v1.getId()).isNotEqualTo(v2.getId());
+    }
+
+    @Test
+    void reconstituteDevePreservarDados() {
+        UUID id = UUID.randomUUID();
+        UUID clienteId = UUID.randomUUID();
+        java.time.LocalDateTime createdAt = java.time.LocalDateTime.of(2026, 6, 26, 10, 30);
+
+        Veiculo veiculo = Veiculo.reconstitute(id, clienteId, "ABC1D23", "Toyota", "Corolla", 2024, createdAt, true);
+
+        assertThat(veiculo.getId()).isEqualTo(id);
+        assertThat(veiculo.getClienteUuid()).isEqualTo(clienteId);
+        assertThat(veiculo.getCreatedAt()).isEqualTo(createdAt);
+        assertThat(veiculo.getPlaca().getValue()).isEqualTo("ABC1D23");
+    }
 }

@@ -28,4 +28,25 @@ class ServicoTest {
         assertThatThrownBy(() -> Servico.create(" ", null, BigDecimal.ONE))
                 .isInstanceOf(AppException.class);
     }
+
+    @Test
+    void deveRejeitarValorNuloENegativo() {
+        assertThatThrownBy(() -> Servico.create("Servico", "desc", null))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> Servico.create("Servico", "desc", new BigDecimal("-0.01")))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void reconstituteDevePreservarValores() {
+        java.util.UUID id = java.util.UUID.randomUUID();
+        java.time.LocalDateTime createdAt = java.time.LocalDateTime.of(2026, 1, 1, 10, 0);
+
+        Servico servico = Servico.reconstitute(id, "Balanceamento", "4 rodas", new BigDecimal("60.00"), createdAt, false);
+
+        assertThat(servico.getId()).isEqualTo(id);
+        assertThat(servico.getCreatedAt()).isEqualTo(createdAt);
+        assertThat(servico.getValorUnitario()).isEqualByComparingTo("60.00");
+        assertThat(servico.getIsActive()).isFalse();
+    }
 }

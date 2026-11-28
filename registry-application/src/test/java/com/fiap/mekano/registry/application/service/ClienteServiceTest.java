@@ -87,6 +87,22 @@ class ClienteServiceTest {
     }
 
     @Test
+    void deveAtualizarClienteInativoSemTratarComoInexistente() {
+        Cliente inativo = Cliente.reconstitute(
+                UUID.randomUUID(), "Maria", CPF, "maria@example.com", null,
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000",
+                java.time.LocalDateTime.now(), Boolean.FALSE);
+        when(clienteRepository.findById(inativo.getId())).thenReturn(Optional.of(inativo));
+        when(clienteRepository.update(any(Cliente.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Cliente atualizado = clienteService.update(inativo.getId(), new UpdateClienteCommand(
+                "Joao", "joao@example.com", "11988887777", ENDERECO));
+
+        assertThat(atualizado.getNome()).isEqualTo("Joao");
+        verify(clienteRepository).update(any(Cliente.class));
+    }
+
+    @Test
     void deveRetornar404AoBuscarClienteInexistente() {
         UUID id = UUID.randomUUID();
         when(clienteRepository.findById(id)).thenReturn(Optional.empty());
