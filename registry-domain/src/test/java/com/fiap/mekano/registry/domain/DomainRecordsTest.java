@@ -1,4 +1,4 @@
-﻿package com.fiap.mekano.registry.domain;
+package com.fiap.mekano.registry.domain;
 
 import com.fiap.mekano.registry.domain.model.Cliente;
 import com.fiap.mekano.registry.domain.model.Peca;
