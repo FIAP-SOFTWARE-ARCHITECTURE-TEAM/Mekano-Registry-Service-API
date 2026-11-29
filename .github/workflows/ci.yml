@@ -63,7 +63,6 @@ jobs:
           )
         run: |
           newman run docs/postman/Mekano-Registry.postman_collection.json \
-            -e docs/postman/Mekano-Registry-Local.postman_environment.json \
             --env-var "baseUrl=http://localhost:8081/api/v4" \
             --env-var "apiVersion=v4.0.0" \
             --reporters cli,junit \
