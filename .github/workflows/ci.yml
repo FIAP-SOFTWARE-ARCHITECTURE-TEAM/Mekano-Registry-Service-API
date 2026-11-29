@@ -40,3 +40,45 @@ jobs:
           name: jacoco-reports
           path: "**/target/site/jacoco/**"
           if-no-files-found: ignore
+
+      # Testes funcionais: sobe PostgreSQL + API com seed e executa a colecao
+      # Postman via Newman, no mesmo padrao do ci.yml do Mekano-API.
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Newman
+        run: npm install -g newman
+
+      - name: Start application stack (docker compose)
+        run: docker compose up -d --build --wait
+
+      - name: Run functional tests with Newman
+        if: >
+          github.event_name != 'pull_request' ||
+          (
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            github.actor != 'dependabot[bot]'
+          )
+        run: |
+          newman run docs/postman/Mekano-Registry.postman_collection.json \
+            --env-var "baseUrl=http://localhost:8081/api/v4" \
+            --env-var "apiVersion=v4.0.0" \
+            --reporters cli,junit \
+            --reporter-junit-export newman/report.xml
+
+      - name: Upload Newman report
+        if: always() && hashFiles('newman/report.xml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report-registry
+          path: newman/report.xml
+
+      - name: Show application logs on failure
+        if: failure()
+        run: docker compose logs registry-api registry-db
+
+      - name: Stop application stack
+        if: always()
+        run: docker compose down -v

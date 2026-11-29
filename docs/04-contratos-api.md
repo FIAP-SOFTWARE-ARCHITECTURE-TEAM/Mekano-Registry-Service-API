@@ -3,7 +3,9 @@
 **Prefixo:** `/api/v4`
 **Base local:** `http://localhost:8081/api/v4`
 
-> **Status:** contratos de clientes, veículos, catálogo, serviços e batch documentados para os Sprints 1–3. O documento OpenAPI gerado pela aplicação é a referência verificável dos schemas e respostas.
+> **Status:** contratos de clientes, veículos, catálogo, serviços e batch **implementados e testados** (Sprints 1–5). O documento OpenAPI gerado pela aplicação é a referência verificável dos schemas e respostas.
+>
+> Guias detalhados por resource — com diagramas Mermaid, regras de domínio e consumidores — em [`resources/ClienteResource.md`](resources/ClienteResource.md), [`resources/VeiculoResource.md`](resources/VeiculoResource.md), [`resources/PecaResource.md`](resources/PecaResource.md), [`resources/ServicoResource.md`](resources/ServicoResource.md) e [`resources/PecaBatchResource.md`](resources/PecaBatchResource.md).
 
 ---
 
@@ -326,8 +328,9 @@ O formato de `pecas[]` (`uuid`, `codigo`, `descricao`, `valorUnitario`, `isActiv
 | `400` | Validação de entrada, CPF/placa/e-mail inválido, lote vazio/grande |
 | `404` | Recurso não encontrado |
 | `409` | Duplicidade (CPF, placa, código, nome) ou conflito de estado |
-| `422` | Regra de negócio não atendida (quando aplicável) |
 | `500` | Erro inesperado |
+
+Não há código `422` neste serviço: violações de regra de negócio são retornadas como `400` (validação) ou `409` (conflito) pelo `ApiExceptionMapper`.
 
 ---
 

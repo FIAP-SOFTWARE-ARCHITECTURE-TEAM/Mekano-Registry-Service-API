@@ -103,16 +103,18 @@ Detalhes em [`adr/ADR-003-catalogo-de-pecas.md`](adr/ADR-003-catalogo-de-pecas.m
 
 ## 5. Critérios de aceite do serviço
 
-- [ ] CRUD de clientes, veículos, peças e serviços funcionando em `/api/v4`.
-- [ ] Peças sem campos de estoque.
-- [ ] Batch interno de peças funcionando e testado.
-- [ ] Migrations finais aplicadas do zero com `docker compose down -v && docker compose up`.
-- [ ] Seed com 1 cliente, 1 veículo, 2 serviços e 2 peças.
-- [ ] DBeaver conectando em `localhost:5433/mekano_registry`.
-- [ ] README e `docs/` completos.
-- [ ] CI verde.
-- [ ] Nenhum push direto em `main`.
-- [ ] Testes e Postman migrados na branch final `test/sprint-5-testes-e-postman`.
+- [x] CRUD de clientes, veículos, peças e serviços funcionando em `/api/v4`.
+- [x] Peças sem campos de estoque.
+- [x] Batch interno de peças funcionando e testado.
+- [x] Migrations finais aplicadas do zero com `docker compose down -v && docker compose up`.
+- [x] Seed com 1 cliente, 1 veículo, 2 serviços e 2 peças.
+- [x] DBeaver conectando em `localhost:5433/mekano_registry`.
+- [x] README e `docs/` completos, incluindo os guias em [`resources/`](resources/ClienteResource.md).
+- [x] CI verde (`./mvnw -B verify`).
+- [x] Nenhum push direto em `main` (Sprints 0–5 entregues via PRs #1–#6; exceção: commit inicial vazio).
+- [x] Testes e Postman migrados na branch final `test/sprint-5-testes-e-postman` (PR #6).
+
+> Entrega: tag local `v4.0.0` criada sobre o commit final; resta apenas o push da tag, se desejado.
 
 ---
 

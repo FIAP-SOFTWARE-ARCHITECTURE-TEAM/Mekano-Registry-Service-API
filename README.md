@@ -2,7 +2,7 @@
 
 API de cadastro e catálogo do projeto **Mekano** — **Fase 4**.
 
-> **Status atual:** Implementação dos Sprints 0–4 concluída — CRUDs, catálogo, batch, seed, OpenAPI, hardening e integração E2E com o Supplies. Validação local verde; PR e tag `v4.0.0` ficam para a entrega.
+> **Status atual:** Implementação dos Sprints 0–5 concluída — CRUDs, catálogo, batch, seed, OpenAPI, hardening, integração E2E com o Supplies, testes e Postman. PRs #1–#6 mergeados; tag local `v4.0.0` criada (push da tag não executado).
 
 > **Prefixo de todos os endpoints:** `/api/v4`
 >
@@ -16,8 +16,8 @@ API de cadastro e catálogo do projeto **Mekano** — **Fase 4**.
 | 1 | Clientes e veículos | ✅ Implementado |
 | 2 | Peças, serviços e batch interno | ✅ Implementado |
 | 3 | Seed, OpenAPI, Postman base e documentação | ✅ Implementado |
-| 4 | Integração e hardening | ✅ Implementado; PR/tag de release pendentes |
-| 5 | Testes e Postman | ⏳ Pendente |
+| 4 | Integração e hardening | ✅ Implementado e mergeado (PR #5); tag local `v4.0.0` criada |
+| 5 | Testes e Postman | ✅ Implementado e mergeado (PR #6); detalhes em `docs/05-testes-e-postman.md` |
 
 ---
 
@@ -192,7 +192,15 @@ Filtros e paginação dos endpoints implementados:
 |---|---|---|
 | POST | `/api/v4/internal/pecas/batch` | Consulta em lote de peças para o Supplies |
 
-Contratos completos em [`docs/04-contratos-api.md`](docs/04-contratos-api.md).
+Contratos completos em [`docs/04-contratos-api.md`](docs/04-contratos-api.md). Guias detalhados por resource (endpoints, DTOs, diagramas Mermaid, regras e consumidores):
+
+| Guia | Resource |
+|---|---|
+| [`docs/resources/ClienteResource.md`](docs/resources/ClienteResource.md) | `/clientes` — RF01, CPF imutável e soft delete |
+| [`docs/resources/VeiculoResource.md`](docs/resources/VeiculoResource.md) | `/veiculos` — RF02, placa única e vínculo com cliente ativo |
+| [`docs/resources/PecaResource.md`](docs/resources/PecaResource.md) | `/pecas` — RF12 somente catálogo, sem estoque |
+| [`docs/resources/ServicoResource.md`](docs/resources/ServicoResource.md) | `/servicos` — RF03, catálogo de preços |
+| [`docs/resources/PecaBatchResource.md`](docs/resources/PecaBatchResource.md) | `/internal/pecas/batch` — único contrato interno com o Supplies |
 
 O batch recebe de 1 a 100 UUIDs e retorna `pecas` e `naoEncontradas`; peças inativas são incluídas com `isActive=false`.
 OpenAPI: `http://localhost:8081/q/openapi`; Swagger UI: `http://localhost:8081/q/swagger-ui`.
@@ -201,7 +209,7 @@ OpenAPI: `http://localhost:8081/q/openapi`; Swagger UI: `http://localhost:8081/q
 
 ## 9. Roles (futuras, comentadas)
 
-A autenticação está **fora do escopo** desta fase. Os endpoints terão `@RolesAllowed` comentado com `TODO`:
+A autenticação está **fora do escopo** desta fase. Os endpoints estão com `@RolesAllowed` comentado com `TODO`:
 
 | Endpoint | Roles propostas |
 |---|---|
@@ -225,9 +233,17 @@ Detalhes em [`docs/07-decisoes-e-riscos.md`](docs/07-decisoes-e-riscos.md).
 ```
 
 - Suíte atual cobre domínio, aplicação, infraestrutura e REST no escopo Registry (`/api/v4`), incluindo CRUD, filtros/paginação, soft delete/reativação, batch interno e seed.
-- Integração e REST usam H2 em memória (`MODE=PostgreSQL`) para não depender de Docker no build; CI executa `./mvnw -B verify` e publica `**/target/site/jacoco/**`.
-- Coleção Postman: [`docs/postman/Mekano-Registry.postman_collection.json`](docs/postman/Mekano-Registry.postman_collection.json).
-- Environment: [`docs/postman/Mekano-Registry-Local.postman_environment.json`](docs/postman/Mekano-Registry-Local.postman_environment.json).
+- Integração e REST usam H2 em memória (`MODE=PostgreSQL`) para não depender de Docker no build; as migrations são exercitadas no PostgreSQL/Docker e pela suíte funcional.
+- CI executa `./mvnw -B verify`, sobe o compose e roda Newman na coleção `v4.0.0`, publicando `**/target/site/jacoco/**` e `newman/report.xml`.
+- Coleção Postman: [`docs/postman/Mekano-Registry.postman_collection.json`](docs/postman/Mekano-Registry.postman_collection.json) (`v4.0.0`).
+- Environment: [`docs/postman/Mekano-Registry-Local.postman_environment.json`](docs/postman/Mekano-Registry-Local.postman_environment.json) (inclui `apiVersion=v4.0.0`).
+
+```bash
+newman run docs/postman/Mekano-Registry.postman_collection.json \
+  -e docs/postman/Mekano-Registry-Local.postman_environment.json \
+  --reporters cli
+```
+
 - A migração do monólito foi feita por **paridade de comportamento no escopo Registry**: testes fora de escopo (OS/orçamento/pagamento/NF/estoque/auth/auditoria/FaultTolerance) não foram copiados; gaps e mapeamentos estão em [`docs/05-testes-e-postman.md`](docs/05-testes-e-postman.md).
 
 ### E2E Registry + Supplies
@@ -270,6 +286,11 @@ Plano detalhado em [`docs/02-plano-de-tarefas.md`](docs/02-plano-de-tarefas.md).
 | [`docs/05-testes-e-postman.md`](docs/05-testes-e-postman.md) | Migração de testes e Postman |
 | [`docs/06-operacao-local.md`](docs/06-operacao-local.md) | Docker, DBeaver, variáveis e troubleshooting |
 | [`docs/07-decisoes-e-riscos.md`](docs/07-decisoes-e-riscos.md) | ADRs, decisões e riscos |
+| [`docs/resources/ClienteResource.md`](docs/resources/ClienteResource.md) | Guia do resource de clientes |
+| [`docs/resources/VeiculoResource.md`](docs/resources/VeiculoResource.md) | Guia do resource de veículos |
+| [`docs/resources/PecaResource.md`](docs/resources/PecaResource.md) | Guia do catálogo de peças (sem estoque) |
+| [`docs/resources/ServicoResource.md`](docs/resources/ServicoResource.md) | Guia do catálogo de serviços |
+| [`docs/resources/PecaBatchResource.md`](docs/resources/PecaBatchResource.md) | Guia do batch interno consumido pelo Supplies |
 | [`docs/adr/ADR-001-stack.md`](docs/adr/ADR-001-stack.md) | Stack Java 17 + Quarkus + Maven multi-módulo |
 | [`docs/adr/ADR-002-postgresql.md`](docs/adr/ADR-002-postgresql.md) | PostgreSQL 16 + Flyway |
 | [`docs/adr/ADR-003-catalogo-de-pecas.md`](docs/adr/ADR-003-catalogo-de-pecas.md) | Catálogo no Registry × estoque no Supplies |

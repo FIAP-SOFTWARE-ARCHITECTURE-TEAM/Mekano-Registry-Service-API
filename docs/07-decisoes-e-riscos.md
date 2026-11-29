@@ -19,7 +19,7 @@
 
 ## 2. Roles futuras (comentadas)
 
-A autenticação está fora do escopo. Todos os endpoints terão `@RolesAllowed` comentado com `TODO`.
+A autenticação está fora do escopo. Todos os endpoints estão com `@RolesAllowed` comentado com `TODO`.
 
 ### Clientes e veículos
 
