@@ -7,7 +7,7 @@
 
 ## 1. Estratégia
 
-A implementação (Sprints 1–4) mantém o build verde com testes mínimos das novas classes. A **migração completa** dos testes existentes do monólito e a **organização dos JSONs do Postman** são concentradas na branch final `test/sprint-5-testes-e-postman`, após o Sprint 4.
+A implementação (Sprints 0–5) está concluída com build verde. A **migração completa** dos testes existentes do monólito e a **organização dos JSONs do Postman** foram feitas na branch final `test/sprint-5-testes-e-postman` (PR #6, mergeado).
 
 Tipos de teste:
 
@@ -15,7 +15,8 @@ Tipos de teste:
 |---|---|---|
 | Unitário de domínio | JUnit 5 + AssertJ | Entidades, VOs, regras |
 | Unitário de application | JUnit 5 + Mockito | Services, validações, ports |
-| Integração | QuarkusTest + PostgreSQL (Dev Services/Testcontainers) | Repositórios, migrations, mappers |
+| Integração | QuarkusTest + H2 em memória (`MODE=PostgreSQL`) | Repositórios, seed e mappers |
+| Migrations | PostgreSQL 16 via Docker Compose + Flyway | V1–V5 e seed aplicados no banco real |
 | REST | QuarkusTest + RestAssured | Resources, DTOs, status, Problem Details |
 | Contrato | WireMock | Cliente do batch consumido pelo Supplies |
 | E2E | Postman/Newman | Fluxo com os dois serviços |
@@ -92,11 +93,11 @@ Estado Sprint 5:
 - Variáveis/UUIDs do seed: `clienteUuid`, `veiculoUuid`, `servico1Uuid`, `servico2Uuid`, `peca1Uuid`, `peca2Uuid`.
 - Pastas: Clientes, Veículos, Peças Catálogo, Serviços, Interno (Batch). Health/Metrics permanecem em endpoints Quarkus fora da coleção de negócio.
 - Cenários CRUD básicos com testes de status e captura de UUID criado; batch inclui contrato `pecas/naoEncontradas`.
-- **Validação executada nesta sessão:** JSON parse OK. Execução Newman/E2E contra instância ativa não executada (requer API+DB/seed no ar).
+- **Validação executada em 2026-11-29:** coleção executada com Newman contra a instância Docker ativa (Registry + PostgreSQL com seed) — 27 requisições, 33 asserções, **0 falhas**. A primeira rodada encontrou um nome de serviço residual de execução anterior; após remover esse registro de teste, a coleção passou integralmente.
 
 ## 5. CI e cobertura
 
-CI executa:
+CI (`.github/workflows/ci.yml`) executa em `push` nas branches `main`, `start`, `feature/**` e `test/**`, e em PR para `main`:
 
 ```bash
 ./mvnw -B verify
@@ -113,13 +114,13 @@ Cobertura:
 - [x] Testes do escopo Registry migrados/adaptados por paridade de comportamento.
 - [x] Nenhum teste de domínio fora do escopo adicionado.
 - [x] Postman/ambiente atualizados para `/api/v4` e seeds fixos.
-- [ ] Suíte completa `./mvnw -B verify` executada e verde (pendente execução final nesta branch).
-- [ ] Postman/Newman validado contra instância ativa com seed.
+- [x] Suíte completa `./mvnw -B verify` executada e verde em 2026-11-29 (121 testes: 52 domínio, 27 application, 12 infrastructure, 30 REST).
+- [x] Postman/Newman validado contra instância ativa com seed (27 requisições, 33 asserções, 0 falhas).
 - [x] Gaps não aplicáveis documentados (auditoria, fault tolerance, mapper auditoria).
 
 ## 7. Status Sprint 5 (execução)
 
-**Data:** 2026-11-28  
+**Data:** 2026-11-28 (migração) · 2026-11-29 (validação final)  
 **Branch:** `test/sprint-5-testes-e-postman`
 
 ### Executado
@@ -132,8 +133,11 @@ Cobertura:
 ### Verificação
 
 - ✅ `./mvnw -pl registry-domain,registry-application -DskipITs "-Dsurefire.failIfNoSpecifiedTests=false" "-Dtest=DomainRecordsTest,ClienteTest,VeiculoTest,PecaTest,ServicoTest,*ServiceTest" test` — **BUILD SUCCESS** (Domain 29/0/0, Application 27/0/0).
-- ⚠️ `./mvnw -B verify` completo — **não executado nesta sessão**.
-- ⚠️ Newman/E2E Postman com Registry ativo/seed — **não executado nesta sessão**.
+- ✅ `./mvnw -B verify` completo em 2026-11-29 — **BUILD SUCCESS** em 2:01 min; 121 testes, 0 falhas/erros (Domain 52, Application 27, Infrastructure 12, REST 30). Reator completo (`registry-domain` → `registry-rest`) verde.
+- ✅ Newman com `docs/postman/Mekano-Registry.postman_collection.json` + ambiente local em 2026-11-29 — **27 requisições, 33 asserções, 0 falhas**, contra a API Docker em `localhost:8081/api/v4` e PostgreSQL com seed.
+- ✅ Flyway no banco real: `V1`–`V5` com `success = t`, confirmado em `flyway_schema_history`.
+
+> **Limite dos testes automatizados:** `registry-*/src/test/resources/application.properties` usa H2 em memória com `MODE=PostgreSQL`, `devservices.enabled=false`, `flyway.migrate-at-start=false` e `hibernate-orm.schema-management.strategy=drop-and-create`. Ou seja, as migrations **não** são executadas pela suíte — o schema é gerado pelas entidades. A validação real das migrations é feita no PostgreSQL/Docker (Flyway + Newman), como acima. `SeedDataMigrationTest` aplica `V5__seed_dados_iniciais.sql` manualmente para checar UUIDs fixos e idempotência.
 
 ### Gaps / decisões
 

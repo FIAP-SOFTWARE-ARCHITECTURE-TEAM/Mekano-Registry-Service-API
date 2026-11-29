@@ -109,15 +109,15 @@ Implementar os CRUDs de clientes e veículos, com validações e migrations fina
 - [x] Teste de integração dos repositórios.
 - [x] Testes REST dos resources.
 - [x] Atualizar `docs/03-modelo-de-dados.md` e `docs/04-contratos-api.md`.
-- [ ] Abrir PR.
+- [x] Abrir PR — PR #2 mergeado.
 
 ### Critérios de aceite
 
 - [x] CRUD de clientes e veículos em `/api/v4`.
 - [x] Validações retornando `400`/`404`/`409` conforme o caso.
 - [x] Paginação e filtros funcionando.
-- [ ] Migrations aplicadas do zero (validar com PostgreSQL/Docker no PR; testes usam H2).
-- [ ] CI verde (build local `mvn -B verify` verde; validar no PR).
+- [x] Migrations aplicadas do zero em PostgreSQL/Docker (testes automatizados usam H2 em modo PostgreSQL).
+- [x] CI verde (`mvn -B verify`).
 - [x] Sem campos de estoque em qualquer tabela.
 
 ---
@@ -165,7 +165,7 @@ Implementar o catálogo de peças, os serviços e o endpoint interno de batch co
 - [x] Testes de integração dos repositórios.
 - [x] Testes REST dos resources e do batch.
 - [x] Atualizar `docs/03-modelo-de-dados.md`, `docs/04-contratos-api.md` e `docs/01-arquitetura.md`.
-- [ ] Abrir PR.
+- [x] Abrir PR — PR #3 mergeado.
 
 ### Critérios de aceite
 
@@ -201,14 +201,14 @@ Fechar os dados de demonstração, a documentação OpenAPI/Postman e a document
 - [x] README final: setup, DBeaver, endpoints, roles, testes.
 - [x] `docs/06-operacao-local.md` revisado.
 - [x] Hardening: erros, validação, logs, health, metrics, paginação.
-- [ ] Abrir PR.
+- [x] Abrir PR — PR #4 mergeado.
 
 ### Critérios de aceite
 
 - [x] Migrations V1–V5 aplicam schema + seed em PostgreSQL 16 descartável.
 - [x] Seed validado no PostgreSQL e no teste de integração.
 - [x] Swagger/OpenAPI validado com paths e schemas esperados.
-- [ ] Postman base executável contra uma instância ativa.
+- [x] Postman base executável contra uma instância ativa (Newman: 27 requisições, 0 falhas em 2026-11-29).
 - [x] README e docs revisados.
 - [x] CI verde (`mvnw -B verify -pl registry-rest -am`).
 
@@ -233,7 +233,7 @@ Validar o contrato com o Supplies, fazer hardening e preparar a release.
 - [x] README e docs finais.
 - [x] Diagramas Mermaid (arquitetura e fluxo de batch).
 - [ ] Tag `v4.0.0` (criar após merge do PR final).
-- [ ] PR final.
+- [x] PR final — PR #5 mergeado.
 
 ### Critérios de aceite
 
@@ -242,7 +242,7 @@ Validar o contrato com o Supplies, fazer hardening e preparar a release.
 - [x] E2E do batch verde.
 - [x] Documentação completa.
 - [x] Nenhum endpoint sem `@RolesAllowed` comentado.
-- [ ] Release tagueada.
+- [ ] Release tagueada — única pendência de entrega; tag `v4.0.0` ainda não criada.
 
 ---
 
@@ -257,39 +257,39 @@ Concentrar a migração dos testes do monólito e a organização final dos arte
 
 ### Tarefas
 
-- [ ] Migrar testes de domínio de `../Mekano-API/mekano-domain/src/test`:
+- [x] Migrar testes de domínio de `../Mekano-API/mekano-domain/src/test`:
   - `ClienteTest`, `VeiculoTest`, `PecaTest` (somente catálogo), `ServicoTest`;
   - `CpfTest`, `EmailTest`, `EnderecoTest`, `PlacaVeiculoTest`, `TelefoneTest`;
   - `DomainRecordsTest`.
-- [ ] Migrar testes de application de `../Mekano-API/mekano-application/src/test`:
+- [x] Migrar testes de application de `../Mekano-API/mekano-application/src/test`:
   - `ClienteServiceTest`, `VeiculoServiceTest`, `PecaServiceTest` (catálogo), `ServicoServiceTest`.
-- [ ] Migrar testes de infrastructure de `../Mekano-API/mekano-infrastructure/src/test`:
-  - repositórios de cliente, veículo, peça, serviço;
-  - mappers e auditoria.
-- [ ] Migrar testes REST de `../Mekano-API/mekano-rest/src/test`:
+- [x] Migrar testes de infrastructure de `../Mekano-API/mekano-infrastructure/src/test`:
+  - repositórios de cliente, veículo, peça, serviço e mappers;
+  - auditoria: não aplicável (Registry não possui infra equivalente — gap documentado).
+- [x] Migrar testes REST de `../Mekano-API/mekano-rest/src/test`:
   - `ClienteResourceTest`, `VeiculoResourceTest`, `VeiculoGetResourceTest`;
   - `PecaResourceTest`, `ServicoResourceTest`;
-  - testes de fault tolerance aplicáveis.
-- [ ] **Não migrar** testes de estoque, requisição, NF, OS, orçamento, pagamento, WhatsApp e autenticação.
-- [ ] Adaptar pacotes para `com.fiap.mekano.registry.*`.
-- [ ] Adaptar paths para `/api/v4`.
-- [ ] Migrar o JSON do Postman de `../Mekano-API/newman/Mekano_API_V2.0.postman_collection.json` para `docs/postman/Mekano-Registry.postman_collection.json`.
-- [ ] Separar apenas as requisições do Registry; remover as de outros domínios.
-- [ ] Atualizar base URL para `http://localhost:8081/api/v4`.
-- [ ] Atualizar variáveis e UUIDs do seed.
-- [ ] Organizar os testes por módulo e por tipo.
-- [ ] Atualizar CI para rodar a suíte completa.
-- [ ] Configurar cobertura JaCoCo.
-- [ ] Atualizar `docs/05-testes-e-postman.md`.
-- [ ] Abrir PR.
+  - fault tolerance: não aplicável (sem políticas equivalentes — gap documentado).
+- [x] **Não migrar** testes de estoque, requisição, NF, OS, orçamento, pagamento, WhatsApp e autenticação.
+- [x] Adaptar pacotes para `com.fiap.mekano.registry.*`.
+- [x] Adaptar paths para `/api/v4`.
+- [x] Migrar o JSON do Postman de `../Mekano-API/newman/Mekano_API_V2.0.postman_collection.json` para `docs/postman/Mekano-Registry.postman_collection.json`.
+- [x] Separar apenas as requisições do Registry; remover as de outros domínios.
+- [x] Atualizar base URL para `http://localhost:8081/api/v4`.
+- [x] Atualizar variáveis e UUIDs do seed.
+- [x] Organizar os testes por módulo e por tipo.
+- [x] Atualizar CI (`.github/workflows/ci.yml`) para rodar `./mvnw -B verify`.
+- [x] Configurar cobertura JaCoCo (`prepare-agent` + `report` no POM e upload no CI).
+- [x] Atualizar `docs/05-testes-e-postman.md`.
+- [x] Abrir PR — PR #6 mergeado.
 
 ### Critérios de aceite
 
-- [ ] Suíte completa verde no CI.
-- [ ] Nenhum teste de domínio fora do escopo do Registry.
-- [ ] Postman do Registry executável com o seed.
-- [ ] Documentação de testes e Postman atualizada.
-- [ ] Branch `test/sprint-5-testes-e-postman` mergeada após o Sprint 4.
+- [x] Suíte completa verde no CI (local: `./mvnw -B verify`, 121 testes, 0 falhas em 2026-11-29).
+- [x] Nenhum teste de domínio fora do escopo do Registry.
+- [x] Postman do Registry executável com o seed (Newman: 27 requisições, 33 asserções, 0 falhas).
+- [x] Documentação de testes e Postman atualizada.
+- [x] Branch `test/sprint-5-testes-e-postman` mergeada após o Sprint 4 (PR #6).
 
 ---
 
@@ -315,12 +315,14 @@ O Sprint 2 do Registry deve ser mergeado **antes** do Sprint 2 do Supplies, pois
 
 ## 9. Definition of Done (por sprint)
 
-- [ ] Código compilando e testes verdes.
-- [ ] Migrations aplicadas do zero.
-- [ ] Documentação atualizada em `docs/`.
-- [ ] README atualizado quando necessário.
-- [ ] `@RolesAllowed` comentado com `TODO` nos novos endpoints.
-- [ ] Sem push direto em `main`.
-- [ ] PR revisado e mergeado.
-- [ ] Nenhum acesso ao banco do Supplies.
-- [ ] Prefixo `/api/v4` respeitado.
+- [x] Código compilando e testes verdes (`./mvnw -B verify`: 121 testes, 0 falhas).
+- [x] Migrations V1–V5 aplicadas em PostgreSQL/Docker (Flyway `success = t`).
+- [x] Documentação atualizada em `docs/`, incluindo os guias por resource em `docs/resources/`.
+- [x] README atualizado quando necessário.
+- [x] `@RolesAllowed` comentado com `TODO` nos novos endpoints.
+- [x] Sem push direto em `main` (Sprints 0–5 via PRs #1–#6).
+- [x] PR revisado e mergeado.
+- [x] Nenhum acesso ao banco do Supplies.
+- [x] Prefixo `/api/v4` respeitado.
+
+> Exceção de entrega: a tag `v4.0.0` do Sprint 4 ainda não foi criada.

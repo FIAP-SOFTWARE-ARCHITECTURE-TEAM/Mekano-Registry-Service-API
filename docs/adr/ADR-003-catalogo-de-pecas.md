@@ -96,10 +96,11 @@ Além disso, o estoque não é um simples campo de cadastro: ele é um **ledger 
 - Idempotência mantida apenas no ledger para chamadas remotas futuras.
 - **Motivo da escolha:** simplicidade, consistência e melhor aderência ao domínio de suprimentos.
 
-### Alternativa C — Serviço dedicado de estoque (futuro)
+### Alternativa C — Serviço dedicado de estoque (já efetivada no Supplies)
 
-- Poderia ser extraído depois, se o volume ou o domínio justificarem.
-- A API interna de estoque já isola o contrato, facilitando uma futura extração.
+- **Não é mais hipótese futura:** o `Mekano-Supplies-Purchase-Request-Service-API` já é esse serviço dedicado, com banco próprio `mekano_supplies`.
+- O contrato interno `POST /api/v4/internal/estoque/movimentos` isola reserva, liberação, consumo e consulta de saldo; o Registry permanece apenas como catálogo.
+- A peça é referenciada no Supplies por `peca_uuid`, sem FK entre bancos.
 
 ---
 
