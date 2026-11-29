@@ -114,7 +114,7 @@ Detalhes em [`adr/ADR-003-catalogo-de-pecas.md`](adr/ADR-003-catalogo-de-pecas.m
 - [x] Nenhum push direto em `main` (Sprints 0–5 entregues via PRs #1–#6; exceção: commit inicial vazio).
 - [x] Testes e Postman migrados na branch final `test/sprint-5-testes-e-postman` (PR #6).
 
-> Pendência de entrega apenas: criar a tag `v4.0.0` após o merge do PR final.
+> Entrega: tag local `v4.0.0` criada sobre o commit final; resta apenas o push da tag, se desejado.
 
 ---
 

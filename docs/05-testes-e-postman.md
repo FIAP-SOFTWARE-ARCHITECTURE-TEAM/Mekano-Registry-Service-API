@@ -99,9 +99,21 @@ Estado Sprint 5:
 
 CI (`.github/workflows/ci.yml`) executa em `push` nas branches `main`, `start`, `feature/**` e `test/**`, e em PR para `main`:
 
+1. Build/teste Java: `./mvnw -B verify`.
+2. Sobe PostgreSQL + Registry com `docker compose up -d --build --wait` (aguarda o healthcheck).
+3. Executa a coleção marcada como `v4.0.0`:
+
 ```bash
-./mvnw -B verify
+newman run docs/postman/Mekano-Registry.postman_collection.json \
+  -e docs/postman/Mekano-Registry-Local.postman_environment.json \
+  --env-var "baseUrl=http://localhost:8081/api/v4" \
+  --env-var "apiVersion=v4.0.0" \
+  --reporters cli,junit \
+  --reporter-junit-export newman/report.xml
 ```
+
+4. Publica `newman/report.xml`, mostra logs em caso de falha e derruba os containers com `docker compose down -v`.
+5. PRs de forks e dependabot pulam apenas o passo Newman; o build Java continua obrigatório.
 
 Cobertura:
 

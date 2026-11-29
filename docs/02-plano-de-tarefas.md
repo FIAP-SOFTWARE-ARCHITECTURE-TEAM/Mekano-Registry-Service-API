@@ -242,7 +242,7 @@ Validar o contrato com o Supplies, fazer hardening e preparar a release.
 - [x] E2E do batch verde.
 - [x] Documentação completa.
 - [x] Nenhum endpoint sem `@RolesAllowed` comentado.
-- [ ] Release tagueada — única pendência de entrega; tag `v4.0.0` ainda não criada.
+- [x] Release tagueada localmente — tag `v4.0.0` criada no commit final; push da tag não executado.
 
 ---
 
@@ -325,4 +325,4 @@ O Sprint 2 do Registry deve ser mergeado **antes** do Sprint 2 do Supplies, pois
 - [x] Nenhum acesso ao banco do Supplies.
 - [x] Prefixo `/api/v4` respeitado.
 
-> Exceção de entrega: a tag `v4.0.0` do Sprint 4 ainda não foi criada.
+> Observação de entrega: a tag local `v4.0.0` do Sprint 4 foi criada; o push da tag não foi executado.

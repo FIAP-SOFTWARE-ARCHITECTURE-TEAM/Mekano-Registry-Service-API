@@ -1,8 +1,9 @@
 {
   "info": {
     "_postman_id": "26910aa6-b902-4322-9e3a-3cb6936d0690",
-    "name": "Mekano Registry Service API",
-    "description": "Colecao Registry: CRUD de clientes, veiculos, pecas (catalogo), servicos e batch interno. Usa baseUrl /api/v4 e UUIDs fixos do seed.",
+    "name": "Mekano Registry Service API v4.0.0",
+    "description": "Colecao Registry v4.0.0: CRUD de clientes, veiculos, pecas (catalogo), servicos e batch interno. Usa baseUrl /api/v4 e UUIDs fixos do seed.",
+    "version": "v4.0.0",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [

@@ -2,7 +2,7 @@
 
 API de cadastro e catálogo do projeto **Mekano** — **Fase 4**.
 
-> **Status atual:** Implementação dos Sprints 0–5 concluída — CRUDs, catálogo, batch, seed, OpenAPI, hardening, integração E2E com o Supplies, testes e Postman. PRs #1–#6 mergeados; apenas a tag `v4.0.0` ainda não foi criada.
+> **Status atual:** Implementação dos Sprints 0–5 concluída — CRUDs, catálogo, batch, seed, OpenAPI, hardening, integração E2E com o Supplies, testes e Postman. PRs #1–#6 mergeados; tag local `v4.0.0` criada (push da tag não executado).
 
 > **Prefixo de todos os endpoints:** `/api/v4`
 >
@@ -16,7 +16,7 @@ API de cadastro e catálogo do projeto **Mekano** — **Fase 4**.
 | 1 | Clientes e veículos | ✅ Implementado |
 | 2 | Peças, serviços e batch interno | ✅ Implementado |
 | 3 | Seed, OpenAPI, Postman base e documentação | ✅ Implementado |
-| 4 | Integração e hardening | ✅ Implementado e mergeado (PR #5); tag `v4.0.0` pendente |
+| 4 | Integração e hardening | ✅ Implementado e mergeado (PR #5); tag local `v4.0.0` criada |
 | 5 | Testes e Postman | ✅ Implementado e mergeado (PR #6); detalhes em `docs/05-testes-e-postman.md` |
 
 ---
@@ -233,9 +233,17 @@ Detalhes em [`docs/07-decisoes-e-riscos.md`](docs/07-decisoes-e-riscos.md).
 ```
 
 - Suíte atual cobre domínio, aplicação, infraestrutura e REST no escopo Registry (`/api/v4`), incluindo CRUD, filtros/paginação, soft delete/reativação, batch interno e seed.
-- Integração e REST usam H2 em memória (`MODE=PostgreSQL`) para não depender de Docker no build; CI executa `./mvnw -B verify` e publica `**/target/site/jacoco/**`.
-- Coleção Postman: [`docs/postman/Mekano-Registry.postman_collection.json`](docs/postman/Mekano-Registry.postman_collection.json).
-- Environment: [`docs/postman/Mekano-Registry-Local.postman_environment.json`](docs/postman/Mekano-Registry-Local.postman_environment.json).
+- Integração e REST usam H2 em memória (`MODE=PostgreSQL`) para não depender de Docker no build; as migrations são exercitadas no PostgreSQL/Docker e pela suíte funcional.
+- CI executa `./mvnw -B verify`, sobe o compose e roda Newman na coleção `v4.0.0`, publicando `**/target/site/jacoco/**` e `newman/report.xml`.
+- Coleção Postman: [`docs/postman/Mekano-Registry.postman_collection.json`](docs/postman/Mekano-Registry.postman_collection.json) (`v4.0.0`).
+- Environment: [`docs/postman/Mekano-Registry-Local.postman_environment.json`](docs/postman/Mekano-Registry-Local.postman_environment.json) (inclui `apiVersion=v4.0.0`).
+
+```bash
+newman run docs/postman/Mekano-Registry.postman_collection.json \
+  -e docs/postman/Mekano-Registry-Local.postman_environment.json \
+  --reporters cli
+```
+
 - A migração do monólito foi feita por **paridade de comportamento no escopo Registry**: testes fora de escopo (OS/orçamento/pagamento/NF/estoque/auth/auditoria/FaultTolerance) não foram copiados; gaps e mapeamentos estão em [`docs/05-testes-e-postman.md`](docs/05-testes-e-postman.md).
 
 ### E2E Registry + Supplies
