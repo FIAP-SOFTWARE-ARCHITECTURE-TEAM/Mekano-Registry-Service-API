@@ -39,7 +39,7 @@ coverage/
 *.iws
 .vscode/
 .settings/
-.project
+
 .classpath
 .factorypath
 .apt_generated/
@@ -75,3 +75,17 @@ secrets/
 *.orig
 *.rej
 ~$*
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfplan
+*.tfvars
+!*.tfvars.example
+
+
+
+
+
