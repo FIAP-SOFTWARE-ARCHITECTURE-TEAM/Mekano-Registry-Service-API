@@ -1,249 +1,124 @@
-# Passos manuais — Mekano-Registry-DataBase
+# Passos manuais — Mekano Registry Database
 
-Checklist do que **só uma pessoa com acesso à conta AWS e ao GitHub** pode
-fazer. Tudo que é código já está pronto neste repositório; os itens abaixo são
-credenciais, bootstrap e execução.
+Checklist do que precisa ser feito por uma pessoa com acesso à conta AWS e ao GitHub. O código já está no repositório.
 
-> Legenda: `[ ]` pendente · `[x]` concluído
->
-> Ordem recomendada: **1 → 2 → 3 → 4 → 5 → 6 → 7 → 8**. Os passos 4 e 5 têm
-> dependência circular proposital (a role precisa do `sub` que só aparece no
-> log de um run do workflow).
+Legenda: `[ ]` pendente · `[x]` concluído
+
+Ordem recomendada: **1 → 2 → 3 → 4 → 5 → 6 → 7**.
 
 ---
 
-## 1. Publicar a branch e abrir o PR
+## 1. Conferir credenciais locais
 
-- [ ] A branch de trabalho `feat/terraform-rds-infra` já foi criada localmente.
-- [ ] Revise os arquivos e faça o commit:
-
-  ```powershell
-  cd C:\Users\giova\projetos\FIAP\Mekano-Registry-DataBase
-  git status
-  git add .
-  git commit -m "feat: infraestrutura Terraform do RDS do Registry"
-  git push -u origin feat/terraform-rds-infra
-  ```
-
-- [ ] Abra o Pull Request no GitHub e faça o merge **depois** de validar os
-  passos 8 (o workflow só roda na branch padrão por causa do `sub`).
-
-> Nada deve ser commitado direto na `main`.
-
----
-
-## 2. Conferir credenciais e pré-requisitos locais
-
-- [ ] AWS CLI v2 instalada (`aws --version`).
-- [ ] Terraform ≥ 1.5 instalado (`terraform version`).
-- [ ] Sessão AWS apontando para a conta correta:
-
-  ```powershell
-  aws sts get-caller-identity
-  ```
-
-- [ ] VPC compartilhada do Mekano existe com as tags `Project=mekano` e
-  `Environment=dev`:
-
-  ```powershell
-  aws ec2 describe-vpcs ^
-    --filters "Name=tag:Project,Values=mekano" "Name=tag:Environment,Values=dev" ^
-    --query "Vpcs[].{VpcId:VpcId,Cidr:CidrBlock}"
-  ```
-
-- [ ] (Recomendado) Obter o SG dos nodes do EKS para restringir o banco:
-
-  ```powershell
-  cd C:\Users\giova\projetos\FIAP\Mekano-Infrastructure-K8s\terraform
-  terraform output -raw node_security_group_id
-  ```
-
-- [ ] Anotar o valor — ele vai em `eks_nodes_security_group_id` no passo 3.
-
----
-
-## 3. Criar os arquivos locais (gitignored) e a senha exclusiva
-
-- [ ] Criar o tfvars do stack principal:
-
-  ```powershell
-  cd C:\Users\giova\projetos\FIAP\Mekano-Registry-DataBase\terraform
-  cp terraform.tfvars.example terraform.tfvars
-  ```
-
-- [ ] Preencher `eks_nodes_security_group_id` (ou deixar `""` para liberar o
-  CIDR da VPC).
-
-- [ ] Gerar a senha **exclusiva deste banco** (não reutilize de outro repo):
-
-  ```powershell
-  $bytes = New-Object byte[] 24
-  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-  $password = [Convert]::ToBase64String($bytes)
-  New-Item -ItemType Directory -Force .secrets | Out-Null
-  Set-Content -Path .secrets\db_password.txt -Value $password -NoNewline
-  ```
-
-- [ ] Guardar essa senha em um gerenciador de senhas (ela será necessária no
-  GitHub e no deploy do serviço).
-
-- [ ] Criar o tfvars do bootstrap:
-
-  ```powershell
-  cd bootstrap
-  cp terraform.tfvars.example terraform.tfvars
-  ```
-
-  Deixe `github_oidc_subject` comentado por enquanto.
-
----
-
-## 4. Descobrir o OIDC subject do repositório
-
-- [ ] Garantir que o código está na `main` (após o merge do PR).
-- [ ] GitHub → **Actions** → **Terraform - Mekano Registry Database** →
-  **Run workflow** → action `plan`.
-- [ ] O run vai falhar (role ainda não existe). Abrir o log do passo
-  **"Debug OIDC claims"** e copiar o campo `sub`:
-
-  ```text
-  repo:<owner_id>@<owner>/<repo_id>@<repo>:ref:refs/heads/main
-  ```
-
-- [ ] Colar no `terraform/bootstrap/terraform.tfvars`:
-
-  ```hcl
-  github_oidc_subject = "repo:<owner_id>@<owner>/<repo_id>@<repo>:ref:refs/heads/main"
-  ```
-
----
-
-## 5. Rodar o bootstrap (S3 + DynamoDB + role OIDC)
-
-- [ ] Executar:
-
-  ```powershell
-  cd C:\Users\giova\projetos\FIAP\Mekano-Registry-DataBase\terraform\bootstrap
-  terraform init
-  terraform apply
-  ```
-
-- [ ] Copiar o output `terraform_role_arn`:
-
-  ```text
-  arn:aws:iam::<ACCOUNT_ID>:role/MekanoRegistryDatabaseTerraformRole
-  ```
-
-- [ ] Conferir no console **IAM → Roles** que a role existe e que a trust
-  policy contém o `sub` correto.
-
-> O state do bootstrap é local (`terraform/bootstrap/terraform.tfstate`) e não
-> é commitado. Guarde-o: ele é o que permite atualizar a role depois.
-
----
-
-## 6. Cadastrar os secrets no GitHub Actions
-
-GitHub → repositório → **Settings → Secrets and variables → Actions →
-Repository secrets → New repository secret**.
-
-- [ ] `AWS_TERRAFORM_ROLE_TO_ASSUME` = ARN do passo 5.
-- [ ] `TF_VAR_DB_PASSWORD` = conteúdo de `terraform/.secrets/db_password.txt`
-  (senha exclusiva deste banco).
-
-Regras:
-
-- [ ] **Não** cadastrar access keys da AWS.
-- [ ] **Não** reutilizar a senha de outro repositório `*-DataBase`.
-- [ ] Não é necessário `EXPECTED_ACCOUNT_ID`: o workflow deriva conta e role do
-  próprio ARN.
-
----
-
-## 7. Executar plan/apply
-
-- [ ] GitHub → **Actions → Terraform - Mekano Registry Database → Run
-  workflow** → `plan`.
-- [ ] Revisar o plano: criação de SG, DB subnet group, parameter group e RDS.
-- [ ] Rodar `apply`.
-- [ ] Confirmar que o workflow publicou o endpoint:
-  `/mekano/registry/db/endpoint`.
-
-Verificação local opcional:
+- [ ] AWS CLI apontando para a conta correta:
 
 ```powershell
-aws ssm get-parameter --name /mekano/registry/db/endpoint --query Parameter.Value --output text
+aws sts get-caller-identity --profile mekano-v4
 ```
 
-- [ ] No console **RDS**, confirmar a instância `mekano-registry-dev` como
-  `Available` e `Publicly accessible: No`.
+Resultado esperado: conta `763500144003`.
+
+- [ ] Terraform instalado (`terraform version`).
 
 ---
 
-## 8. Configurar o consumo pelo microsserviço
+## 2. Provisionar a rede compartilhada (pré-requisito)
 
-- [ ] Obter os valores:
+A conta nova ainda não possui a VPC `mekano-vpc`. Ela é criada pelo repositório `mekano-shared-infra`, stack `10-network`.
 
-  ```powershell
-  cd C:\Users\giova\projetos\FIAP\Mekano-Registry-DataBase\terraform
-  terraform output -raw db_endpoint
-  terraform output -raw jdbc_url
-  terraform output -raw db_username
-  ```
+- [ ] No repositório `mekano-shared-infra`, cadastrar a variable `AWS_ROLE_ARN` (veja `docs/database/VARIAVEIS.md`).
+- [ ] Executar o workflow **Terraform CD** com `stack=10-network`, `action=plan` e depois `action=apply`.
+- [ ] **Não** usar `stack=all` nesta etapa (evita subir EKS, RDS compartilhado, API Gateway etc. e aumentar custo).
+- [ ] Validar a VPC e as subnets privadas:
 
-- [ ] Atualizar o deploy do Registry (fora deste repositório):
+```powershell
+aws ec2 describe-vpcs --profile mekano-v4 --region us-east-1 `
+  --filters "Name=tag:Name,Values=mekano-vpc" `
+  --query "Vpcs[].{VpcId:VpcId,Cidr:CidrBlock}"
 
-  ```text
-  REGISTRY_DB_URL=jdbc:postgresql://<endpoint>:5432/mekano_registry
-  REGISTRY_DB_USER=mekano_registry
-  REGISTRY_DB_PASSWORD=<senha-exclusiva-do-Registry>
-  ```
+aws ec2 describe-subnets --profile mekano-v4 --region us-east-1 `
+  --filters "Name=vpc-id,Values=<VPC_ID>" "Name=tag:kubernetes.io/role/internal-elb,Values=1" `
+  --query "Subnets[].{SubnetId:SubnetId,AZ:AvailabilityZone,Cidr:CidrBlock}"
+```
 
-- [ ] Criar/atualizar o Secret do Kubernetes com a senha (nunca no código).
-- [ ] Validar o healthcheck do serviço após o deploy.
+Alternativa local:
 
----
-
-## 9. Checklist de isolamento (antes de considerar concluído)
-
-- [ ] O RDS do Registry tem `db_name`, usuário e senha **diferentes** dos
-  demais bancos.
-- [ ] O state deste repositório está em bucket/tabela próprios
-  (`mekano-registry-tfstate` / `mekano-registry-tflock`).
-- [ ] `terraform destroy` deste repositório não lista recursos de outros bancos,
-  da VPC ou do EKS.
-- [ ] O secret `TF_VAR_DB_PASSWORD` deste repositório difere do secret do
-  Supplies.
-- [ ] Nenhum arquivo `terraform.tfvars`, `.tfstate` ou `.secrets/` foi commitado.
+```powershell
+$env:AWS_PROFILE = "mekano-v4"
+terraform -chdir="C:\Users\giova\projetos\FIAP\mekano-shared-infra\stacks\10-network" init
+terraform -chdir="C:\Users\giova\projetos\FIAP\mekano-shared-infra\stacks\10-network" apply
+```
 
 ---
 
-## 10. Troca futura de conta AWS
+## 3. Configurar variáveis no GitHub (repositório Registry)
 
-- [ ] Confirmar o provider OIDC do GitHub na nova conta.
-- [ ] Rodar o bootstrap na nova conta (bucket + lock + role).
-- [ ] Se o bucket `mekano-registry-tfstate` já existir globalmente, escolher
-  outro nome e atualizar `terraform/backend.hcl`.
-- [ ] Atualizar `AWS_TERRAFORM_ROLE_TO_ASSUME` no GitHub com o novo ARN.
-- [ ] Rotacionar `TF_VAR_db_password` (recomendado) e atualizar o Secret do
-  Kubernetes.
-- [ ] Rodar `plan`/`apply` e atualizar o endpoint no deploy.
-- [ ] Confirmar a existência da VPC compartilhada na nova conta **antes** do
-  apply.
+Em **Settings → Secrets and variables → Actions → Variables**:
+
+- [ ] `AWS_ROLE_ARN` = `arn:aws:iam::763500144003:role/mekano-github-actions-infra`
+- [ ] Opcionais (já têm default no workflow): `AWS_REGION`, `TF_STATE_BUCKET`, `VPC_NAME`
+- [ ] Opcional futuro: `EKS_NODES_SECURITY_GROUP_ID` (deixe vazio por enquanto)
+- [ ] Remover secrets antigos, se existirem: `TF_VAR_DB_PASSWORD`, `AWS_TERRAFORM_ROLE_TO_ASSUME`
+- [ ] **Não** cadastrar access keys da AWS
+
+Detalhes em [VARIAVEIS.md](VARIAVEIS.md).
 
 ---
 
-## 11. Destruir o ambiente (se necessário)
+## 4. Validar o Terraform localmente (opcional)
 
-- [ ] Actions → `destroy` → digitar `destroy` na confirmação.
-- [ ] Ou localmente:
+```powershell
+$env:AWS_PROFILE = "mekano-v4"
+Set-Location terraform/database
+terraform init -backend=false
+terraform fmt -check -recursive
+terraform validate
+```
 
-  ```powershell
-  cd terraform
-  $env:TF_VAR_db_password = Get-Content .secrets\db_password.txt -Raw
-  terraform destroy
-  ```
+---
 
-- [ ] Lembrar: o bootstrap (bucket, lock e role) **não** é destruído.
-- [ ] Se quiser remover o SSM: o workflow já apaga
-  `/mekano/registry/db/endpoint` após o destroy.
+## 5. Primeiro provisionamento pelo GitHub Actions
+
+- [ ] Garantir que o workflow `infra-database.yml` está na branch `main`.
+- [ ] Actions → **Infra Database (Terraform)** → Run workflow → `action=plan`.
+- [ ] Revisar o plano: devem aparecer apenas recursos do Registry (subnet group, SG, RDS, Secret).
+- [ ] Executar `action=apply`.
+- [ ] Confirmar no console/CLI:
+  - RDS `mekano-registry-service-prod-db` com status `available` e `Publicly accessible: No`;
+  - Secret `mekano/prod/mekano-registry-service/db` criado;
+  - nova execução de `plan` sem alterações.
+
+```powershell
+aws rds describe-db-instances --profile mekano-v4 --region us-east-1 `
+  --db-instance-identifier mekano-registry-service-prod-db `
+  --query "DBInstances[0].{Status:DBInstanceStatus,Endpoint:Endpoint.Address,Public:PubliclyAccessible}"
+
+aws secretsmanager describe-secret --profile mekano-v4 --region us-east-1 `
+  --secret-id mekano/prod/mekano-registry-service/db `
+  --query "{Name:Name,ARN:ARN}"
+```
+
+---
+
+## 6. Consumo pelo microsserviço
+
+O deploy do Registry deverá ler o JSON do secret `mekano/prod/mekano-registry-service/db` e usar:
+
+```text
+REGISTRY_DB_URL=jdbc:postgresql://<host>:5432/mekano_registry
+REGISTRY_DB_USER=mekano_registry
+REGISTRY_DB_PASSWORD=<password do secret>
+```
+
+Não é necessário publicar endpoint em SSM.
+
+---
+
+## 7. Testar o desprovisionamento
+
+- [ ] Actions → **Infra Database (Terraform)** → Run workflow →
+  - `action=destroy`
+  - `confirm=destroy-prod`
+- [ ] O workflow desabilita o `deletion_protection` do RDS e executa o `terraform destroy`.
+- [ ] Confirmar remoção de RDS, SG, subnet group e secret.
+- [ ] Confirmar que VPC, bucket de state e role OIDC permanecem intactos.

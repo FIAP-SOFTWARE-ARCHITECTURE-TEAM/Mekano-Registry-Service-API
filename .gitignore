@@ -84,6 +84,9 @@ crash.log
 *.tfplan
 *.tfvars
 !*.tfvars.example
+backend.hcl
+!backend.hcl.example
+.secrets/
 
 
 
