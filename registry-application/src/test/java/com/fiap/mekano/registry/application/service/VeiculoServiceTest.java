@@ -156,6 +156,8 @@ class VeiculoServiceTest {
                 UUID.randomUUID(), UUID.randomUUID(), PLACA, "Volkswagen", "Gol", 2020,
                 LocalDateTime.now(), false);
         when(veiculoRepository.findById(inativo.getId())).thenReturn(Optional.of(inativo));
+        when(clienteRepository.findById(inativo.getClienteUuid()))
+                .thenReturn(Optional.of(cliente(inativo.getClienteUuid(), true)));
         when(veiculoRepository.existsByPlaca(PLACA)).thenReturn(false);
 
         veiculoService.delete(inativo.getId());
@@ -186,8 +188,30 @@ class VeiculoServiceTest {
                 UUID.randomUUID(), UUID.randomUUID(), PLACA, "Volkswagen", "Gol", 2020,
                 LocalDateTime.now(), false);
         when(veiculoRepository.findById(inativo.getId())).thenReturn(Optional.of(inativo));
+        when(clienteRepository.findById(inativo.getClienteUuid()))
+                .thenReturn(Optional.of(cliente(inativo.getClienteUuid(), true)));
         when(veiculoRepository.existsByPlaca(PLACA)).thenReturn(true);
 
+        assertThatThrownBy(() -> veiculoService.reactivate(inativo.getId()))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(409));
+
+        verify(veiculoRepository, never()).reactivate(inativo.getId());
+    }
+
+    @Test
+    void naoDeveReativarVeiculoQuandoClienteEstaInativoOuNaoExiste() {
+        Veiculo inativo = Veiculo.reconstitute(
+                UUID.randomUUID(), UUID.randomUUID(), PLACA, "Volkswagen", "Gol", 2020,
+                LocalDateTime.now(), false);
+        when(veiculoRepository.findById(inativo.getId())).thenReturn(Optional.of(inativo));
+        when(clienteRepository.findById(inativo.getClienteUuid()))
+                .thenReturn(Optional.of(cliente(inativo.getClienteUuid(), false)));
+
+        // RN-032: reativar veiculo exige cliente ativo (409)
+        assertThatThrownBy(() -> veiculoService.reactivate(inativo.getId()))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(409));
+
+        when(clienteRepository.findById(inativo.getClienteUuid())).thenReturn(Optional.empty());
         assertThatThrownBy(() -> veiculoService.reactivate(inativo.getId()))
                 .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(409));
 

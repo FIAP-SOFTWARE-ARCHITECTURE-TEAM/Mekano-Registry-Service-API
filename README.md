@@ -207,12 +207,27 @@ OpenAPI: `http://localhost:8081/q/openapi`; Swagger UI: `http://localhost:8081/q
 
 ---
 
-## 9. Roles (futuras, comentadas)
+## 9. Autenticação e perfis (RN-046-4)
 
-A autenticação está **fora do escopo** desta fase. Os endpoints estão com `@RolesAllowed` comentado com `TODO`:
+Todos os endpoints de negócio exigem JWT (Ed25519, `iss`/`aud` = `mekano-api`, perfil em `groups`), validado com a chave **pública** informada em `REGISTRY_JWT_PUBLIC_KEY` (PEM). Sem token ou token inválido: `401`; perfil não permitido: `403`. `/q/health`, `/q/metrics`, `/q/openapi` e `/q/swagger-ui` ficam abertos.
 
-| Endpoint | Roles propostas |
+| Endpoint | Perfis |
 |---|---|
+| `POST`/`PUT` clientes e veículos | `recepcionista`, `administrador` |
+| `GET` clientes e veículos | `recepcionista`, `administrador`, `service:os`, `service:billing` |
+| `DELETE` e `PATCH .../reativar` de clientes e veículos | `administrador` |
+| `PATCH /clientes/{uuid}/documento`, `POST /usuarios-equipe` | só `administrador` |
+| Peças, escrita | `almoxarife`, `administrador` |
+| Peças, leitura | `recepcionista`, `mecanico`, `almoxarife`, `administrador`, `service:os` |
+| Serviços, escrita | `administrador` |
+| Serviços, leitura | `recepcionista`, `mecanico`, `administrador`, `service:os` |
+| `POST /internal/pecas/batch` | `service:supplies-purchase` |
+
+**Comportamento do JWT (global):** a extensão valida o `Authorization: Bearer` de **toda** requisição que o traz, inclusive em rota sem perfil exigido: um Bearer inválido em `/q/health` ou `/q/openapi` responde `401`; sem o cabeçalho, essas rotas respondem normalmente. Sem `REGISTRY_JWT_PUBLIC_KEY` a aplicação **sobe** (a chave tem valor padrão vazio), nenhum token é aceito, rotas abertas continuam respondendo e as protegidas respondem `401`. Cobertos em `JwtGlobalBehaviorTest` e `JwtSemChavePublicaTest`.
+
+Matriz de origem: `specs/SECURITY.md` §2.2 (Mekano). Notas por resource em [`docs/resources/`](docs/resources/).
+
+---|---|
 | Clientes/veículos (leitura/escrita) | `admin`, `atendente` |
 | Clientes/veículos (exclusão/reativação) | `admin` |
 | Peças/serviços | `admin` |

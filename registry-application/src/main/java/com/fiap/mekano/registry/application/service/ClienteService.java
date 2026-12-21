@@ -4,10 +4,12 @@ import com.fiap.mekano.registry.domain.exception.AppException;
 import com.fiap.mekano.registry.domain.exception.Messages;
 import com.fiap.mekano.registry.domain.model.Cliente;
 import com.fiap.mekano.registry.domain.port.in.ClienteServicePort;
+import com.fiap.mekano.registry.domain.port.in.CorrigirDocumentoCommand;
 import com.fiap.mekano.registry.domain.port.in.CreateClienteCommand;
 import com.fiap.mekano.registry.domain.port.in.EnderecoCommand;
 import com.fiap.mekano.registry.domain.port.in.UpdateClienteCommand;
 import com.fiap.mekano.registry.domain.port.out.ClienteRepositoryPort;
+import com.fiap.mekano.registry.domain.port.out.VeiculoRepositoryPort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -21,20 +23,30 @@ import java.util.UUID;
 public class ClienteService implements ClienteServicePort {
 
     private final ClienteRepositoryPort clienteRepository;
+    private final VeiculoRepositoryPort veiculoRepository;
 
-    public ClienteService(ClienteRepositoryPort clienteRepository) {
+    public ClienteService(ClienteRepositoryPort clienteRepository, VeiculoRepositoryPort veiculoRepository) {
         this.clienteRepository = clienteRepository;
+        this.veiculoRepository = veiculoRepository;
     }
 
     @Override
     @Transactional
     public Cliente execute(CreateClienteCommand command) {
-        if (clienteRepository.existsByCpf(command.cpf())) {
-            throw new AppException(409, Messages.get("cliente.already.exists", command.cpf()));
+        // A validacao dos digitos verificadores (ERR-006, 400) acontece no value object
+        // Cpf, ao criar o cliente; a unicidade entre ativos devolve 409 (ERR-050).
+        Cliente cliente = novoCliente(command);
+
+        if (clienteRepository.existsByCpf(cliente.getCpf().getValue())) {
+            throw new AppException(409, Messages.get("cliente.already.exists", cliente.getCpf().getValue()));
         }
 
+        return clienteRepository.create(cliente);
+    }
+
+    private static Cliente novoCliente(CreateClienteCommand command) {
         EnderecoCommand endereco = command.endereco();
-        Cliente cliente = Cliente.create(
+        return Cliente.create(
                 command.nome(),
                 command.cpf(),
                 command.email(),
@@ -46,8 +58,6 @@ public class ClienteService implements ClienteServicePort {
                 endereco == null ? null : endereco.cidade(),
                 endereco == null ? null : endereco.uf(),
                 endereco == null ? null : endereco.cep());
-
-        return clienteRepository.create(cliente);
     }
 
     @Override
@@ -73,6 +83,29 @@ public class ClienteService implements ClienteServicePort {
     }
 
     @Override
+    @Transactional
+    public Cliente corrigirDocumento(UUID id, CorrigirDocumentoCommand command) {
+        if (command == null || command.valorNovo() == null || command.valorNovo().isBlank()) {
+            throw new AppException(400, Messages.get("cliente.documento.required"));
+        }
+        Cliente cliente = clienteRepository.findById(id)
+                .orElseThrow(() -> new AppException(404, Messages.get("cliente.not.found", id)));
+
+        String valorAnterior = cliente.getCpf().getValue();
+        cliente.corrigirCpf(command.valorNovo());
+        String valorNovo = cliente.getCpf().getValue();
+
+        if (valorNovo.equals(valorAnterior)) {
+            return cliente;
+        }
+        if (clienteRepository.existsActiveByCpfAndIdNot(valorNovo, id)) {
+            throw new AppException(409, Messages.get("cliente.already.exists", valorNovo));
+        }
+
+        return clienteRepository.corrigirCpf(cliente, valorAnterior, command.corrigidoPor());
+    }
+
+    @Override
     public Cliente findById(UUID id) {
         return clienteRepository.findById(id)
                 .orElseThrow(() -> new AppException(404, Messages.get("cliente.not.found", id)));
@@ -92,6 +125,8 @@ public class ClienteService implements ClienteServicePort {
     @Transactional
     public void delete(UUID id) {
         clienteRepository.markAsDeleted(id);
+        // RN-032: inativar o cliente inativa seus veiculos na mesma transacao.
+        veiculoRepository.markAllAsDeletedByCliente(id);
     }
 
     @Override

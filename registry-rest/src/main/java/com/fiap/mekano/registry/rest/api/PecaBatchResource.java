@@ -8,6 +8,7 @@ import com.fiap.mekano.registry.rest.dto.PecaBatchResponse;
 import com.fiap.mekano.registry.rest.exception.ProblemDetail;
 import com.fiap.mekano.registry.rest.mapper.PecaDtoMapper;
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -44,8 +45,7 @@ public class PecaBatchResource {
         this.mapper = mapper;
     }
 
-    // TODO: habilitar quando autenticacao entre servicos entrar no escopo
-    // @RolesAllowed("service:supplies-purchase")
+    @RolesAllowed({"service:supplies-purchase"})
     @POST
     @Path("/batch")
     @Consumes(MediaType.APPLICATION_JSON)

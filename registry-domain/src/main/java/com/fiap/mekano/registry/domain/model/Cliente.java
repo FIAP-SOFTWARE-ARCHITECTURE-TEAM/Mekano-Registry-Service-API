@@ -17,8 +17,11 @@ import java.util.UUID;
 /**
  * Entidade de dominio Cliente - POJO puro, sem anotacoes JPA.
  *
- * <p>Criacao apenas via {@link #create} ou {@link #reconstitute}. O CPF e
- * imutavel apos a criacao; os demais dados cadastrais podem ser atualizados.
+ * <p>Criacao apenas via {@link #create} ou {@link #reconstitute}. Pessoa fisica
+ * identificada so pelo CPF (ADR-016, RN-030): nao ha tipo de pessoa nem CNPJ. O
+ * CPF so muda pela correcao administrativa ({@link #corrigirCpf}); os demais
+ * dados cadastrais podem ser atualizados. O perfil do cliente e sempre
+ * {@code cliente}, fica so no banco e nao e exposto pelo dominio (RN-062).
  */
 @Getter
 @Builder(access = AccessLevel.PRIVATE)
@@ -27,7 +30,7 @@ public class Cliente {
 
     private final UUID id;
     private String nome;
-    private final Cpf cpf;
+    private Cpf cpf;
     private Email email;
     private Telefone telefone;
     private Endereco endereco;
@@ -54,7 +57,7 @@ public class Cliente {
                 .nome(nome.strip())
                 .cpf(new Cpf(cpfValue))
                 .email(new Email(emailValue))
-                .telefone(toTelefone(telefoneValue))
+                .telefone(new Telefone(telefoneValue))
                 .endereco(new Endereco(logradouro, numero, complemento, bairro, cidade, uf, cep))
                 .createdAt(LocalDateTime.now())
                 .isActive(true)
@@ -104,8 +107,16 @@ public class Cliente {
         validarNome(nome);
         this.nome = nome.strip();
         this.email = new Email(emailValue);
-        this.telefone = toTelefone(telefoneValue);
+        this.telefone = new Telefone(telefoneValue);
         this.endereco = new Endereco(logradouro, numero, complemento, bairro, cidade, uf, cep);
+    }
+
+    /**
+     * Correcao administrativa do CPF (RN-034, RN-058): unico caminho que muda o
+     * CPF; a edicao comum ({@link #atualizar}) nao o altera.
+     */
+    public void corrigirCpf(String novoCpf) {
+        this.cpf = new Cpf(novoCpf);
     }
 
     private static void validarNome(String nome) {
@@ -114,6 +125,7 @@ public class Cliente {
         }
     }
 
+    /** So a reconstituicao tolera telefone ausente (registro legado); cadastro e edicao exigem (RN-061). */
     private static Telefone toTelefone(String value) {
         return value != null && !value.isBlank() ? new Telefone(value) : null;
     }

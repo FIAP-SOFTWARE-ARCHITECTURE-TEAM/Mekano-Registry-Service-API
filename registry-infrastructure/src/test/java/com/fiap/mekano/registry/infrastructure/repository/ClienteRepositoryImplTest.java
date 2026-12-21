@@ -22,6 +22,9 @@ class ClienteRepositoryImplTest {
     @Inject
     ClienteRepositoryPort clienteRepository;
 
+    @Inject
+    ClienteCorrecaoDocumentoPanacheRepository correcaoRepository;
+
     @Test
     void deveCriarBuscarPorIdECpf() {
         Cliente salvo = clienteRepository.create(cliente("Maria", CPF_MARIA));
@@ -112,6 +115,34 @@ class ClienteRepositoryImplTest {
         assertThat(clienteRepository.findAll(0, 20, "nome,asc", null, true))
                 .extracting(Cliente::getNome)
                 .containsExactly("Maria Nova");
+    }
+
+
+    @Test
+    void deveCorrigirCpfEAuditarSemAlterarOutrosDados() {
+        Cliente salvo = clienteRepository.create(cliente("Maria", CPF_MARIA));
+        salvo.corrigirCpf(CPF_JOAO);
+
+        Cliente corrigido = clienteRepository.corrigirCpf(salvo, CPF_MARIA, "admin-uuid");
+
+        assertThat(corrigido.getCpf().getValue()).isEqualTo(CPF_JOAO);
+        assertThat(clienteRepository.findByCpf(CPF_JOAO)).isPresent();
+        assertThat(clienteRepository.findByCpf(CPF_MARIA)).isEmpty();
+        assertThat(correcaoRepository.count("clienteUuid = ?1 and valorAnterior = ?2 and valorNovo = ?3 and corrigidoPor = ?4",
+                salvo.getId(), CPF_MARIA, CPF_JOAO, "admin-uuid")).isEqualTo(1);
+    }
+
+    @Test
+    void existsActiveByCpfAndIdNotIgnoraOProprioClienteEInativos() {
+        Cliente maria = clienteRepository.create(cliente("Maria", CPF_MARIA));
+        Cliente joao = clienteRepository.create(cliente("Joao", CPF_JOAO));
+
+        assertThat(clienteRepository.existsActiveByCpfAndIdNot(CPF_MARIA, maria.getId())).isFalse();
+        assertThat(clienteRepository.existsActiveByCpfAndIdNot(CPF_MARIA, joao.getId())).isTrue();
+        assertThat(clienteRepository.existsActiveByCpfAndIdNot(null, joao.getId())).isFalse();
+
+        clienteRepository.markAsDeleted(maria.getId());
+        assertThat(clienteRepository.existsActiveByCpfAndIdNot(CPF_MARIA, joao.getId())).isFalse();
     }
 
     private static Cliente cliente(String nome, String cpf) {

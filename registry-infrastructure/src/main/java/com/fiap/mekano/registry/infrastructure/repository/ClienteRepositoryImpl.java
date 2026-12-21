@@ -4,6 +4,7 @@ import com.fiap.mekano.registry.domain.exception.AppException;
 import com.fiap.mekano.registry.domain.exception.Messages;
 import com.fiap.mekano.registry.domain.model.Cliente;
 import com.fiap.mekano.registry.domain.port.out.ClienteRepositoryPort;
+import com.fiap.mekano.registry.infrastructure.entity.ClienteCorrecaoDocumentoEntity;
 import com.fiap.mekano.registry.infrastructure.entity.ClienteEntity;
 import com.fiap.mekano.registry.infrastructure.mapper.ClienteEntityMapper;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
@@ -30,10 +31,13 @@ public class ClienteRepositoryImpl implements ClienteRepositoryPort {
 
     private final ClientePanacheRepository panacheRepository;
     private final ClienteEntityMapper mapper;
+    private final ClienteCorrecaoDocumentoPanacheRepository correcaoRepository;
 
-    public ClienteRepositoryImpl(ClientePanacheRepository panacheRepository, ClienteEntityMapper mapper) {
+    public ClienteRepositoryImpl(ClientePanacheRepository panacheRepository, ClienteEntityMapper mapper,
+                                 ClienteCorrecaoDocumentoPanacheRepository correcaoRepository) {
         this.panacheRepository = panacheRepository;
         this.mapper = mapper;
+        this.correcaoRepository = correcaoRepository;
     }
 
     @Override
@@ -81,6 +85,36 @@ public class ClienteRepositoryImpl implements ClienteRepositoryPort {
             return false;
         }
         return panacheRepository.count("cpf = ?1 and isActive = ?2", digits, true) > 0;
+    }
+
+    @Override
+    public boolean existsActiveByCpfAndIdNot(String cpf, UUID id) {
+        String digits = onlyDigits(cpf);
+        if (digits == null) {
+            return false;
+        }
+        return panacheRepository.count("cpf = ?1 and isActive = ?2 and uuid <> ?3", digits, true, id) > 0;
+    }
+
+    @Override
+    public Cliente corrigirCpf(Cliente cliente, String valorAnterior, String corrigidoPor) {
+        ClienteEntity entity = findByUuid(cliente.getId());
+        entity.setCpf(cliente.getCpf().getValue());
+        try {
+            panacheRepository.flush();
+        } catch (ConstraintViolationException e) {
+            // Indice parcial ux_clientes_cpf_active: corrida entre a checagem e a gravacao (ERR-050).
+            throw new AppException(409, Messages.get("cliente.already.exists", cliente.getCpf().getValue()), e);
+        }
+        ClienteCorrecaoDocumentoEntity correcao = new ClienteCorrecaoDocumentoEntity();
+        correcao.setClienteUuid(cliente.getId());
+        correcao.setValorAnterior(valorAnterior);
+        correcao.setValorNovo(cliente.getCpf().getValue());
+        correcao.setCorrigidoPor(corrigidoPor);
+        correcao.setCorrigidoEm(LocalDateTime.now());
+        correcaoRepository.persist(correcao);
+        correcaoRepository.flush();
+        return mapper.toDomain(entity);
     }
 
     @Override

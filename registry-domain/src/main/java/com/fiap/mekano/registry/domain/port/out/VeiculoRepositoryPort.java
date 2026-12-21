@@ -27,5 +27,8 @@ public interface VeiculoRepositoryPort {
 
     void markAsDeleted(UUID id);
 
+    /** Inativa todos os veiculos ativos do cliente (RN-032, inativacao em cascata). */
+    void markAllAsDeletedByCliente(UUID clienteUuid);
+
     void reactivate(UUID id);
 }

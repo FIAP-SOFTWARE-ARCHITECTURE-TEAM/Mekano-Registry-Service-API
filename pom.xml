@@ -16,6 +16,7 @@
         <module>registry-application</module>
         <module>registry-infrastructure</module>
         <module>registry-rest</module>
+        <module>registry-coverage</module>
     </modules>
 
     <properties>
@@ -34,6 +35,8 @@
         <assertj.version>3.27.3</assertj.version>
         <surefire-plugin.version>3.5.4</surefire-plugin.version>
         <jacoco.version>0.8.15</jacoco.version>
+        <embedded-postgres.version>2.1.0</embedded-postgres.version>
+        <embedded-postgres-binaries.version>16.9.0</embedded-postgres-binaries.version>
         <skipITs>true</skipITs>
     </properties>
 
@@ -43,6 +46,13 @@
                 <groupId>${quarkus.platform.group-id}</groupId>
                 <artifactId>${quarkus.platform.artifact-id}</artifactId>
                 <version>${quarkus.platform.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.zonky.test.postgres</groupId>
+                <artifactId>embedded-postgres-binaries-bom</artifactId>
+                <version>${embedded-postgres-binaries.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

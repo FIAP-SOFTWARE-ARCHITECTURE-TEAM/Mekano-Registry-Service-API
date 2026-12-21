@@ -21,6 +21,12 @@ public interface ClienteRepositoryPort {
 
     boolean existsByCpf(String cpf);
 
+    /** CPF de outro cliente ativo (nao o proprio): base do 409 da correcao de CPF (ERR-050). */
+    boolean existsActiveByCpfAndIdNot(String cpf, UUID id);
+
+    /** Grava o novo CPF e a linha de auditoria (quem, quando, valor anterior) na mesma transacao (RN-034). */
+    Cliente corrigirCpf(Cliente cliente, String valorAnterior, String corrigidoPor);
+
     List<Cliente> findAll(int page, int size, String sort, String nome, Boolean isActive);
 
     long countAll(String nome, Boolean isActive);
