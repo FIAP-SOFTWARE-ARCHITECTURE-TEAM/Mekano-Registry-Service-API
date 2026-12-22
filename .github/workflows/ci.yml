@@ -51,6 +51,10 @@ jobs:
       - name: Install Newman
         run: npm install -g newman
 
+      # Par Ed25519 efemero e JWT de administrador (RN-046): a chave publica vai para o servico
+      - name: Generate test JWT
+        run: node scripts/gerar-jwt-teste.mjs >> "$GITHUB_ENV"
+
       - name: Start application stack (docker compose)
         run: docker compose up -d --build --wait
 
@@ -65,6 +69,8 @@ jobs:
           newman run docs/postman/Mekano-Registry.postman_collection.json \
             --env-var "baseUrl=http://localhost:8081/api/v4" \
             --env-var "apiVersion=v4.0.0" \
+            --env-var "token=${JWT_TESTE}" \
+            --env-var "serviceToken=${JWT_SERVICO}" \
             --reporters cli,junit \
             --reporter-junit-export newman/report.xml
 

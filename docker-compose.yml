@@ -33,6 +33,8 @@ services:
       REGISTRY_DB_USER: ${REGISTRY_DB_USER:-mekano}
       REGISTRY_DB_PASSWORD: ${REGISTRY_DB_PASSWORD:-mekano}
       QUARKUS_PROFILE: prod
+      # Chave publica Ed25519 (RN-046). Sem ela, NONE: a API sobe e as rotas protegidas respondem 401
+      REGISTRY_JWT_PUBLIC_KEY: ${REGISTRY_JWT_PUBLIC_KEY:-NONE}
     depends_on:
       registry-db:
         condition: service_healthy
