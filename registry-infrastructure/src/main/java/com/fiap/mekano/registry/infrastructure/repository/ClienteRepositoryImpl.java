@@ -3,6 +3,7 @@ package com.fiap.mekano.registry.infrastructure.repository;
 import com.fiap.mekano.registry.domain.exception.AppException;
 import com.fiap.mekano.registry.domain.exception.Messages;
 import com.fiap.mekano.registry.domain.model.Cliente;
+import com.fiap.mekano.registry.domain.model.ClienteLogin;
 import com.fiap.mekano.registry.domain.port.out.ClienteRepositoryPort;
 import com.fiap.mekano.registry.infrastructure.entity.ClienteCorrecaoDocumentoEntity;
 import com.fiap.mekano.registry.infrastructure.entity.ClienteEntity;
@@ -85,6 +86,20 @@ public class ClienteRepositoryImpl implements ClienteRepositoryPort {
             return false;
         }
         return panacheRepository.count("cpf = ?1 and isActive = ?2", digits, true) > 0;
+    }
+
+    @Override
+    public Optional<ClienteLogin> findLoginByCpf(String cpf) {
+        String digits = onlyDigits(cpf);
+        if (digits == null) {
+            return Optional.empty();
+        }
+        return panacheRepository.find("cpf = ?1",
+                        Sort.by("isActive", Sort.Direction.Descending).and("id", Sort.Direction.Descending), digits)
+                .firstResultOptional()
+                .map(entity -> new ClienteLogin(entity.getUuid(), entity.getNome(),
+                        Boolean.TRUE.equals(entity.getIsActive()) && entity.getDeletedAt() == null,
+                        entity.getPerfis() == null ? "cliente" : entity.getPerfis()));
     }
 
     @Override

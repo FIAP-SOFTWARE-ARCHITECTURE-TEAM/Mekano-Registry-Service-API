@@ -3,13 +3,13 @@
 **Código:** `registry-rest/src/main/java/com/fiap/mekano/registry/rest/api/UsuarioEquipeResource.java`
 **Base:** `http://localhost:8081/api/v4` · **Path do resource:** `/usuarios-equipe`
 **Porta de entrada:** `UsuarioEquipeServicePort` → `UsuarioEquipeService`
-**Tabela:** `usuarios_equipe` (banco `mekano_registry`, migration `V8`; seed `V9`; leitura de login `V11`)
+**Tabela:** `usuarios_equipe` (banco `mekano_registry`, migration `V8`; seed `V9`)
 
 ---
 
 ## 1. Finalidade
 
-A equipe da oficina (recepcionista, mecânico, almoxarife, administrador) se autentica com **usuário e senha cadastrados no Registry** (RN-063, CR-008). Este resource é a **única porta HTTP de cadastro** desses usuários. A emissão do token fica na função de login do Mekano-Serverless, que lê a tabela com o role somente leitura `registry_login_ro` (ver [`docs/database/LOGIN-SOMENTE-LEITURA.md`](../database/LOGIN-SOMENTE-LEITURA.md)).
+A equipe da oficina (recepcionista, mecânico, almoxarife, administrador) se autentica com **usuário e senha cadastrados no Registry** (RN-063, CR-008). Este resource é a **única porta HTTP de cadastro** desses usuários. A emissão do token fica na função de login do Mekano-Serverless, que não acessa este banco: ela confere a senha pela rota interna (ver [`AuthInternalResource.md`](AuthInternalResource.md)).
 
 > **Rota e campos PROPOSTOS** (`POST /usuarios-equipe`). Troca de senha, edição, inativação e listagem **não têm decisão** na spec (`ARCHITECTURE.md` §9.2 item 18) e **não existem**.
 
@@ -50,10 +50,10 @@ Não há Bean Validation no DTO: a validação (`400`, ERR-018) é do domínio (
 
 ## 6. Administrador inicial (seed) — atenção fora da demonstração
 
-O primeiro administrador **não passa por este endpoint**: nasce da migration `V9` (usuário `admin`, uuid `77777777-7777-7777-7777-777777777777`, só o hash), por decisão de demonstração (ADR-003, risco aceito). A senha de demonstração é conhecida (consta em [`docs/database/LOGIN-SOMENTE-LEITURA.md`](../database/LOGIN-SOMENTE-LEITURA.md)).
+O primeiro administrador **não passa por este endpoint**: nasce da migration `V9` (usuário `admin`, uuid `77777777-7777-7777-7777-777777777777`, só o hash), por decisão de demonstração (ADR-003, risco aceito). Senha de demonstração: `Mekano@Admin2026`; trocar ou inativar fora do ambiente de demonstração. O hash é bcrypt custo 12 (`$2a$12$...`), com no máximo 72 bytes de senha.
 
 > **Fora do ambiente de demonstração, trocar a senha ou inativar o `admin` seed** e cadastrar um administrador próprio via este endpoint **antes** de expor o serviço. Como ainda não existe endpoint de troca de senha nem de inativação (§1), a operação é feita direto no banco por quem opera o ambiente (atualizar `senha_hash` com um hash bcrypt novo, ou `is_active = false` + `deleted_at`), nunca por migration nova com senha em claro.
 
 ## 7. Testes
 
-`UsuarioEquipeResourceTest` (REST, perfis e 401/403), `UsuarioEquipeServiceTest`, `UsuarioEquipeTest` (domínio), `UsuarioEquipeRepositoryImplTest` e `PostgresMigrationsTest` (seed e papel de leitura).
+`UsuarioEquipeResourceTest` (REST, perfis e 401/403), `UsuarioEquipeServiceTest`, `UsuarioEquipeTest` (domínio), `UsuarioEquipeRepositoryImplTest` e `PostgresMigrationsTest` (seed).

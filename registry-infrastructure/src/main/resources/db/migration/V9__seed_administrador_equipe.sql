@@ -2,7 +2,7 @@
 -- RN-063 (CR-008, ADR-003): o PRIMEIRO administrador nasce do seed, porque o
 -- cadastro da equipe (POST /usuarios-equipe) exige um administrador autenticado.
 --
--- Credencial de DEMONSTRACAO documentada (docs/database/LOGIN-SOMENTE-LEITURA.md e README):
+-- Credencial de DEMONSTRACAO documentada (docs/resources/UsuarioEquipeResource.md e README):
 --   usuario: admin
 --   senha:   conhecida e documentada, so para dados ficticios
 -- RISCO ACEITO pela ADR-003 (senha de demonstracao conhecida, dados ficticios, seed

@@ -5,8 +5,8 @@ import com.fiap.mekano.registry.domain.model.UsuarioEquipe;
 import java.util.Optional;
 
 /**
- * Porta de persistencia de usuarios da equipe. O Registry e o unico que grava a
- * tabela; a funcao de login so a le, com credencial somente leitura.
+ * Porta de persistencia de usuarios da equipe. So o Registry acessa a tabela; a
+ * funcao de login confere a senha pela rota interna (ADR-025).
  */
 public interface UsuarioEquipeRepositoryPort {
 

@@ -21,7 +21,7 @@ class AutorizacaoPorPerfilTest {
     private static final String U = "00000000-0000-0000-0000-000000000000";
     private static final List<String> PERFIS = List.of(
             "recepcionista", "mecanico", "almoxarife", "administrador", "cliente",
-            "service:os", "service:billing", "service:supplies-purchase", "service:execution");
+            "service:os", "service:billing", "service:supplies-purchase", "service:execution", "service:auth");
 
     private static final Set<String> CLI_ESCRITA = Set.of("recepcionista", "administrador");
     private static final Set<String> CLI_LEITURA = Set.of("recepcionista", "administrador", "service:os", "service:billing");
@@ -30,6 +30,8 @@ class AutorizacaoPorPerfilTest {
     private static final Set<String> PECA_LEITURA = Set.of("recepcionista", "mecanico", "almoxarife", "administrador", "service:os");
     private static final Set<String> SERVICO_LEITURA = Set.of("recepcionista", "mecanico", "administrador", "service:os");
     private static final Set<String> BATCH = Set.of("service:supplies-purchase");
+
+    private static final Set<String> LOGIN = Set.of("service:auth");
 
     private record Rota(String metodo, String caminho, Set<String> permitidos) {
     }
@@ -54,6 +56,8 @@ class AutorizacaoPorPerfilTest {
                 new Rota("GET", s + "/" + U, SERVICO_LEITURA), new Rota("PUT", s + "/" + U, SO_ADMIN),
                 new Rota("DELETE", s + "/" + U, SO_ADMIN), new Rota("PATCH", s + "/" + U + "/reativar", SO_ADMIN),
                 new Rota("POST", "/api/v4/internal/pecas/batch", BATCH),
+                new Rota("POST", "/api/v4/internal/auth/clientes/consulta", LOGIN),
+                new Rota("POST", "/api/v4/internal/auth/equipe/verificacao", LOGIN),
                 new Rota("POST", "/api/v4/usuarios-equipe", SO_ADMIN));
     }
 

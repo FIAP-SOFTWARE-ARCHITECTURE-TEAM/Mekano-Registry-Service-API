@@ -240,3 +240,12 @@ jobs:
         run: |
           kubectl apply -f "$RUNNER_TEMP/manifests.yaml"
           kubectl rollout status deployment/mekano-registry-service --namespace "$K8S_NAMESPACE" --timeout=300s
+
+      # O hostname do NLB interno vira a variável REGISTRY_API_URL do Mekano-Serverless (ADR-025)
+      - name: Mostrar URL interna para a função de login
+        run: |
+          kubectl wait service/mekano-registry-internal --namespace "$K8S_NAMESPACE" \
+            --for=jsonpath='{.status.loadBalancer.ingress[0].hostname}' --timeout=300s
+          HOST=$(kubectl get service mekano-registry-internal --namespace "$K8S_NAMESPACE" \
+            -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+          echo "REGISTRY_API_URL=http://$HOST/api/v4" | tee -a "$GITHUB_STEP_SUMMARY"

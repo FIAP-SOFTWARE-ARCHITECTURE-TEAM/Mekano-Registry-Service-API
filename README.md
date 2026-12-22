@@ -191,6 +191,8 @@ Filtros e paginação dos endpoints implementados:
 | Método | Endpoint | Descrição |
 |---|---|---|
 | POST | `/api/v4/internal/pecas/batch` | Consulta em lote de peças para o Supplies |
+| POST | `/api/v4/internal/auth/clientes/consulta` | Cliente por CPF para a função de login (`service:auth`) |
+| POST | `/api/v4/internal/auth/equipe/verificacao` | Conferência de usuário e senha da equipe (`service:auth`) |
 
 Contratos completos em [`docs/04-contratos-api.md`](docs/04-contratos-api.md). Guias detalhados por resource (endpoints, DTOs, diagramas Mermaid, regras e consumidores):
 
@@ -222,6 +224,7 @@ Todos os endpoints de negócio exigem JWT (Ed25519, `iss`/`aud` = `mekano-api`, 
 | Serviços, escrita | `administrador` |
 | Serviços, leitura | `recepcionista`, `mecanico`, `administrador`, `service:os` |
 | `POST /internal/pecas/batch` | `service:supplies-purchase` |
+| `POST /internal/auth/**` | só `service:auth` (ver [`AuthInternalResource.md`](docs/resources/AuthInternalResource.md)) |
 
 **Comportamento do JWT (global):** a extensão valida o `Authorization: Bearer` de **toda** requisição que o traz, inclusive em rota sem perfil exigido: um Bearer inválido em `/q/health` ou `/q/openapi` responde `401`; sem o cabeçalho, essas rotas respondem normalmente. Sem `REGISTRY_JWT_PUBLIC_KEY` a aplicação **sobe** (a chave tem valor padrão vazio), nenhum token é aceito, rotas abertas continuam respondendo e as protegidas respondem `401`. Cobertos em `JwtGlobalBehaviorTest` e `JwtSemChavePublicaTest`.
 
@@ -328,3 +331,5 @@ Antes do primeiro deploy:
 - Workflow `Infra Database (Terraform)` aplicado (segredo `mekano/prod/mekano-registry-service/db`). O Flyway migra o banco na subida da aplicação.
 - Valores gravados no Secrets Manager: `mekano/dev/auth/jwt-public-key`.
 - GitHub: variable `AWS_ROLE_ARN` e secret `GHCR_PULL_TOKEN` (PAT classic com `read:packages`). O Registry não chama outros serviços.
+
+**Função de login (ADR-025):** o deploy cria o NLB interno `mekano-registry-internal` e mostra no resumo do workflow o valor `REGISTRY_API_URL=http://<hostname>/api/v4`, que deve ser cadastrado como variável no GitHub do Mekano-Serverless. O Ingress responde 403 em `/api/registry/internal`.

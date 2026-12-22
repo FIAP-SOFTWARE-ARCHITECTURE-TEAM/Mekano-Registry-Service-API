@@ -6,6 +6,7 @@
 //   REGISTRY_JWT_PUBLIC_KEY=<Base64 do DER SPKI>  -> variável do serviço (docker compose)
 //   JWT_TESTE=<jwt>                               -> --env-var token=... do Newman (equipe)
 //   JWT_SERVICO=<jwt>                             -> --env-var serviceToken=... (service:supplies-purchase)
+//   JWT_AUTH=<jwt>                                -> --env-var authToken=... (service:auth, rotas internas de login)
 import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 
 const perfis = (process.argv[2] ?? 'administrador').split(',').map((p) => p.trim()).filter(Boolean);
@@ -24,6 +25,12 @@ const payloadServico = b64url(JSON.stringify({
   jti: randomUUID(), iat: agora, nbf: agora, exp: agora + 900,
 }));
 
+const payloadAuth = b64url(JSON.stringify({
+  iss: 'mekano-api', aud: 'mekano-api', sub: 'service:auth', groups: ['service:auth'],
+  jti: randomUUID(), iat: agora, nbf: agora, exp: agora + 900,
+}));
+
 console.log(`REGISTRY_JWT_PUBLIC_KEY=${publicKey.export({ type: 'spki', format: 'der' }).toString('base64')}`);
 console.log(`JWT_TESTE=${cabecalho}.${payload}.${assinar(payload)}`);
 console.log(`JWT_SERVICO=${cabecalho}.${payloadServico}.${assinar(payloadServico)}`);
+console.log(`JWT_AUTH=${cabecalho}.${payloadAuth}.${assinar(payloadAuth)}`);

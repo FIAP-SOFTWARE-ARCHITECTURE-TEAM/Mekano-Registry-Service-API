@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -61,10 +60,10 @@ class PostgresMigrationsTest {
     // --- Esquema geral -----------------------------------------------------------------
 
     @Test
-    void deveAplicarTodasAsMigrationsDoZeroAteAV11() {
+    void deveAplicarTodasAsMigrationsDoZeroAteAV10() {
         var info = flyway(dataSource, null).info();
 
-        assertThat(info.current().getVersion().getVersion()).isEqualTo("11");
+        assertThat(info.current().getVersion().getVersion()).isEqualTo("10");
         assertThat(info.pending()).isEmpty();
     }
 
@@ -214,78 +213,6 @@ class PostgresMigrationsTest {
                 + "('99999999-9999-9999-9999-999999999999', '1', '2', 'admin', now())"))
                 .isInstanceOf(SQLException.class)
                 .satisfies(e -> assertThat(sqlState(e)).isEqualTo("23503"));
-    }
-
-    // --- RN-051-3: usuario somente leitura da funcao de login ------------------------------
-
-    @Test
-    void papelDeLeituraDoLoginNasceSemLoginSemSuperpoderesEESemSenhaNoRepositorio() throws Exception {
-        assertThat(consultaUnica("select rolcanlogin::text from pg_roles where rolname = 'registry_login_ro'"))
-                .isEqualTo("false");
-        assertThat(consultaUnica("select rolsuper::text || rolcreaterole::text || rolcreatedb::text "
-                + "from pg_roles where rolname = 'registry_login_ro'")).isEqualTo("falsefalsefalse");
-        assertThat(consultaUnica("select (rolpassword is null)::text from pg_authid where rolname = 'registry_login_ro'"))
-                .isEqualTo("true");
-    }
-
-    @Test
-    void usuarioDeLeituraSoLeAsColunasDeLoginENaoEscreveEmNada() throws Exception {
-        String senhaDeTeste = UUID.randomUUID().toString(); // gerada em memoria; nunca versionada
-        executar("alter role registry_login_ro with login password '" + senhaDeTeste + "'");
-
-        // sem "?user=postgres" na URL (ela prevaleceria sobre o usuario informado e mascararia o teste)
-        String url = "jdbc:postgresql://localhost:" + postgres.getPort() + "/postgres";
-        try (Connection c = DriverManager.getConnection(url, "registry_login_ro", senhaDeTeste);
-             Statement s = c.createStatement()) {
-
-            // leitura permitida: UUID, CPF, nome, status e perfil do cliente
-            try (ResultSet rs = s.executeQuery(
-                    "select uuid, cpf, nome, is_active, deleted_at, perfis from clientes where cpf = '52998224725'")) {
-                assertThat(rs.next()).isTrue();
-                assertThat(rs.getString("perfis")).isEqualTo("cliente");
-            }
-            // leitura permitida: colunas de login da equipe
-            try (ResultSet rs = s.executeQuery(
-                    "select uuid, usuario, nome, senha_hash, perfil, is_active, deleted_at from usuarios_equipe where usuario = 'admin'")) {
-                assertThat(rs.next()).isTrue();
-                assertThat(rs.getString("perfil")).isEqualTo("administrador");
-            }
-
-            // sem TELEFONE, EMAIL, endereco nem auditoria
-            List<String> legiveis = new ArrayList<>();
-            for (String coluna : new String[]{"telefone", "email", "endereco_logradouro", "created_by", "id"}) {
-                try (ResultSet ignorado = s.executeQuery("select " + coluna + " from clientes")) {
-                    legiveis.add(coluna);
-                } catch (SQLException e) {
-                    assertThat(sqlState(e)).as("coluna %s", coluna).isEqualTo("42501");
-                }
-            }
-            assertThat(legiveis).as("colunas de clientes legiveis alem das de login").isEmpty();
-            assertThatThrownBy(() -> s.executeQuery("select * from clientes")).isInstanceOf(SQLException.class)
-                    .satisfies(e -> assertThat(sqlState(e)).isEqualTo("42501"));
-            assertThatThrownBy(() -> s.executeQuery("select created_by from usuarios_equipe"))
-                    .isInstanceOf(SQLException.class).satisfies(e -> assertThat(sqlState(e)).isEqualTo("42501"));
-
-            // sem escrita
-            assertThatThrownBy(() -> s.executeUpdate("update clientes set nome = 'x'")).isInstanceOf(SQLException.class);
-            assertThatThrownBy(() -> s.executeUpdate("delete from clientes")).isInstanceOf(SQLException.class);
-            assertThatThrownBy(() -> s.executeUpdate(insertCliente("hack", "'11987654321'", "'cliente'")))
-                    .isInstanceOf(SQLException.class);
-            assertThatThrownBy(() -> s.executeUpdate("update usuarios_equipe set perfil = 'administrador'"))
-                    .isInstanceOf(SQLException.class);
-            assertThatThrownBy(() -> s.executeUpdate("delete from usuarios_equipe")).isInstanceOf(SQLException.class);
-            assertThatThrownBy(() -> s.executeUpdate("create table invasao (id int)")).isInstanceOf(SQLException.class);
-
-            // sem acesso a nenhuma outra tabela
-            for (String tabela : new String[]{"veiculos", "pecas", "servicos", "clientes_correcoes_documento",
-                    "flyway_schema_history"}) {
-                assertThatThrownBy(() -> s.executeQuery("select count(*) from " + tabela))
-                        .as("tabela %s", tabela).isInstanceOf(SQLException.class)
-                        .satisfies(e -> assertThat(sqlState(e)).isEqualTo("42501"));
-            }
-        } finally {
-            executar("alter role registry_login_ro with nologin password null");
-        }
     }
 
     // --- util ------------------------------------------------------------------------------------

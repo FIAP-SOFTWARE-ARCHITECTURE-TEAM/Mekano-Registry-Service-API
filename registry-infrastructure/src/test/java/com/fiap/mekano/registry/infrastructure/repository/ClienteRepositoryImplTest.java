@@ -145,6 +145,28 @@ class ClienteRepositoryImplTest {
         assertThat(clienteRepository.existsActiveByCpfAndIdNot(CPF_MARIA, joao.getId())).isFalse();
     }
 
+    @Test
+    void findLoginByCpfPrefereOAtivoEInformaInativo() {
+        Cliente antigo = clienteRepository.create(cliente("Antigo", CPF_MARIA));
+        clienteRepository.markAsDeleted(antigo.getId());
+
+        assertThat(clienteRepository.findLoginByCpf(CPF_MARIA)).get()
+                .satisfies(login -> {
+                    assertThat(login.ativo()).isFalse();
+                    assertThat(login.perfil()).isEqualTo("cliente");
+                });
+
+        Cliente novo = clienteRepository.create(cliente("Novo", CPF_MARIA));
+
+        assertThat(clienteRepository.findLoginByCpf(CPF_MARIA)).get()
+                .satisfies(login -> {
+                    assertThat(login.uuid()).isEqualTo(novo.getId());
+                    assertThat(login.ativo()).isTrue();
+                });
+        assertThat(clienteRepository.findLoginByCpf(CPF_JOAO)).isEmpty();
+        assertThat(clienteRepository.findLoginByCpf(" ")).isEmpty();
+    }
+
     private static Cliente cliente(String nome, String cpf) {
         return Cliente.create(
                 nome, cpf, "cliente@example.com", "11999999999",

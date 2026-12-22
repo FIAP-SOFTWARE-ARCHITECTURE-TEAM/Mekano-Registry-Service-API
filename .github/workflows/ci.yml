@@ -71,6 +71,7 @@ jobs:
             --env-var "apiVersion=v4.0.0" \
             --env-var "token=${JWT_TESTE}" \
             --env-var "serviceToken=${JWT_SERVICO}" \
+            --env-var "authToken=${JWT_AUTH}" \
             --reporters cli,junit \
             --reporter-junit-export newman/report.xml
 
