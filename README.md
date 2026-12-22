@@ -317,3 +317,14 @@ Plano detalhado em [`docs/02-plano-de-tarefas.md`](docs/02-plano-de-tarefas.md).
 ## 13. Licença
 
 Projeto acadêmico — FIAP. Uso educacional.
+
+## Deploy (AWS / EKS)
+
+O workflow `.github/workflows/cd.yml` roda em push na `main` e por `workflow_dispatch`: testes, imagem no GHCR, `terraform/app` e deploy no cluster `mekano-eks` (namespace `mekano`). Ele não destrói nada e para com mensagem clara se faltar pré-requisito.
+
+Antes do primeiro deploy:
+
+- Stacks da infra compartilhada, do OS (`terraform/app`, que cria `os-events.fifo` e `os-inbound.fifo`) e do Mekano-Serverless aplicados.
+- Workflow `Infra Database (Terraform)` aplicado (segredo `mekano/prod/mekano-registry-service/db`). O Flyway migra o banco na subida da aplicação.
+- Valores gravados no Secrets Manager: `mekano/dev/auth/jwt-public-key`.
+- GitHub: variable `AWS_ROLE_ARN` e secret `GHCR_PULL_TOKEN` (PAT classic com `read:packages`). O Registry não chama outros serviços.

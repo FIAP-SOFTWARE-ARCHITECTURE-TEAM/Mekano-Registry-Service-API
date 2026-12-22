@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mekano-registry-service-config
+data:
+  # Nomes lidos por registry-rest/src/main/resources/application.properties.
+  # Banco e REGISTRY_JWT_PUBLIC_KEY vêm do Secret mekano-registry-service-secret.
+  # O Registry não chama outros serviços nem usa filas: não há URL de login nem segredo de serviço.
+  QUARKUS_PROFILE: "prod"
