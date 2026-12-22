@@ -13,7 +13,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -27,6 +30,7 @@ class LoginConsultaServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(hasher.hash(anyString())).thenReturn("hash-ficticio");
         service = new LoginConsultaService(clientes, usuarios, hasher);
     }
 
@@ -36,7 +40,9 @@ class LoginConsultaServiceTest {
         when(hasher.matches(any(), any())).thenReturn(true);
 
         assertThat(service.verificarEquipe(" x ", "s")).isEmpty();
-        verify(hasher).matches("s", LoginConsultaService.HASH_DUMMY);
+        assertThat(service.verificarEquipe("x", "s")).isEmpty();
+        verify(hasher, times(2)).matches("s", "hash-ficticio");
+        verify(hasher, times(1)).hash(anyString());
     }
 
     @Test
@@ -55,6 +61,7 @@ class LoginConsultaServiceTest {
         assertThatThrownBy(() -> service.consultarCliente(null)).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.verificarEquipe(null, "s")).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> service.verificarEquipe("u", "")).isInstanceOf(AppException.class);
-        verifyNoInteractions(clientes, usuarios, hasher);
+        verifyNoInteractions(clientes, usuarios);
+        verify(hasher, never()).matches(any(), any());
     }
 }
