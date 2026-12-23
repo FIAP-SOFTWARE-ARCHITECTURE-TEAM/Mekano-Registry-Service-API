@@ -58,7 +58,7 @@ jobs:
         run: node scripts/gerar-jwt-teste.mjs >> "$GITHUB_ENV"
 
       - name: Start application stack (docker compose)
-        run: docker compose up -d --build --wait
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait
 
       - name: Run functional tests with Newman
         if: >
@@ -86,11 +86,11 @@ jobs:
 
       - name: Show application logs on failure
         if: failure()
-        run: docker compose logs registry-api registry-db
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml logs registry-api registry-db os-stub
 
       - name: Stop application stack
         if: always()
-        run: docker compose down -v
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
 
       # RN-053: falha o CI se o quality gate reprovar. Único caso de pulo em PR: fork (sem secrets).
       # O plano Free só analisa a branch principal e PRs voltados para ela.

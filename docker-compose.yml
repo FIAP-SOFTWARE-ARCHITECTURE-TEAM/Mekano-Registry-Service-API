@@ -35,6 +35,13 @@ services:
       QUARKUS_PROFILE: prod
       # Chave publica Ed25519 (RN-046). Sem ela, NONE: a API sobe e as rotas protegidas respondem 401
       REGISTRY_JWT_PUBLIC_KEY: ${REGISTRY_JWT_PUBLIC_KEY:-NONE}
+      # RN-031: DELETE de cliente e peca consulta a OS com o token service:registry. Sem segredo,
+      # login ou OS, a exclusao responde 503.
+      OS_API_URL: ${OS_API_URL:-http://host.docker.internal:8080/api/v1}
+      AUTH_API_URL: ${AUTH_API_URL:-http://host.docker.internal:3000}
+      REGISTRY_SERVICE_SECRET: ${REGISTRY_SERVICE_SECRET:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       registry-db:
         condition: service_healthy

@@ -27,6 +27,7 @@ flowchart LR
     SUP -->|"SQS os-inbound.fifo"| OS
     OS -->|REST| REG
     SUP -->|REST| REG
+    REG -->|"REST (RN-031)"| OS
     BIL -->|REST| REG
     BIL -->|REST| OS
     EXE -->|REST| OS
@@ -38,7 +39,7 @@ flowchart LR
 
 ## Integrações deste serviço
 
-O Registry **não publica nem consome eventos**: só responde a chamadas REST.
+O Registry **não publica nem consome eventos**. Responde a chamadas REST e faz uma única chamada de saída: consulta a OS antes de excluir cliente ou peça.
 
 ```mermaid
 flowchart LR
@@ -46,10 +47,29 @@ flowchart LR
     OS["OS"] -->|"clientes, veículos, peças e serviços"| REG
     BIL["Billing"] -->|"telefone do cliente"| REG
     SUP["Supplies"] -->|"POST /internal/pecas/batch"| REG
+    REG -->|"GET /internal/os/nao-encerradas"| OS2["OS"]
+    REG -->|"POST /auth/token/servico"| SLS
     REG --> DB[("PostgreSQL")]
 ```
 
-A regra RN-031 (impedir exclusão com OS não encerrada) prevê uma consulta à OS; a rota existe na OS, mas **o Registry ainda não a chama**.
+### Exclusão de cliente e peça (RN-031)
+
+Antes de `DELETE /clientes/{uuid}` e `DELETE /pecas/{uuid}`, o Registry consulta a OS com um token próprio (`service:registry`, guardado em cache; o token de quem chamou nunca é repassado).
+
+| Resposta da consulta | Resultado do DELETE |
+|---|---|
+| Sem OS fora de Entregue e Cancelada | 204 (exclusão lógica) |
+| Há OS não encerrada | **409**, nada é excluído |
+| OS ou login indisponível, segredo ausente ou resposta inesperada | **503**, nada é excluído |
+
+| Variável | Uso | Padrão local |
+|---|---|---|
+| `OS_API_URL` | Base da OS, com `/api/v1` | `http://localhost:8080/api/v1` |
+| `AUTH_API_URL` | Base da função de login | `http://localhost:3000` |
+| `REGISTRY_SERVICE_SECRET` | Segredo de `service:registry` (`mekano/<env>/auth/servico/registry`) | vazio (DELETE responde 503) |
+| `REGISTRY_SERVICE_ID` | Identificador no login | `registry` |
+
+No Compose deste repositório, sem uma OS e um login no ar, o DELETE de cliente e peça responde 503. Para testar sem eles, some o override do CI, que sobe um stub: `docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build`.
 
 ## Saga coreografada
 
@@ -110,11 +130,11 @@ Coleção Postman: [Mekano-Registry](docs/postman/Mekano-Registry.postman_collec
 
 Relatório agregado: `registry-coverage/target/site/jacoco/index.html`. O build falha abaixo de **80%** de instruções e linhas (RN-052).
 
-**Evidência medida com JaCoCo em 22/12/2026** (`verify` local com sucesso: 217 testes, 0 falhas, 0 erros, 0 ignorados):
+**Evidência medida com JaCoCo em 23/12/2026** (`verify` local com sucesso: 232 testes, 0 falhas, 0 erros, 0 ignorados):
 
 | Escopo | Linhas | Instruções | Ramos |
 |---|---|---|---|
-| Agregado | **93,0%** (1362/1464) | 92,6% | 68,9% |
+| Agregado | **93,3%** (1411/1513) | 92,7% | 69,5% |
 
 SonarCloud: [FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API](https://sonarcloud.io/summary/overall?id=FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API). O plano Free só analisa a branch principal e os PRs voltados para ela, então os badges refletem essa branch e podem não incluir o que ainda está em PR.
 
@@ -122,7 +142,7 @@ SonarCloud: [FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API](https:
 
 - **CI** ([ci.yml](.github/workflows/ci.yml)), em push (`main`, `feature/**`, `test/**`) e PR para `main`: `verify`, Compose, Newman e SonarCloud.
 - **CD** ([cd.yml](.github/workflows/cd.yml)), em push na `main` ou manual: imagem no GHCR, `terraform/app` e deploy no EKS `mekano-eks`, namespace `mekano`. Cria também o NLB interno `mekano-registry-internal` e mostra no resumo o valor de `REGISTRY_API_URL` a cadastrar no Serverless.
-- Antes: rede e cluster (repositório da OS), banco ([infra-database.yml](.github/workflows/infra-database.yml)), chave pública do JWT no Secrets Manager (Serverless), variável `AWS_ROLE_ARN` e secret `GHCR_PULL_TOKEN`.
+- Antes: rede e cluster (repositório da OS), banco ([infra-database.yml](.github/workflows/infra-database.yml)), chave pública do JWT no Secrets Manager (Serverless), variáveis `AWS_ROLE_ARN`, `OS_API_URL` (no cluster, `http://mekano-os-service.mekano.svc.cluster.local/api/v1`) e `AUTH_API_URL`, secret `GHCR_PULL_TOKEN` e o segredo `mekano/<env>/auth/servico/registry` com valor no Secrets Manager (`<env>` = `vars.AUTH_ENVIRONMENT`, padrão `dev`). O preflight aborta se faltar algum.
 
 > **Estado do deploy:** os workflows, o Terraform e os manifestos existem no repositório, mas o deploy da fase 4 **ainda não foi executado nem validado na AWS** (22/12/2026).
 

@@ -127,6 +127,10 @@ public class PecaResource {
     @Path("/{uuid}")
     @Operation(summary = "Desativar peca")
     @APIResponse(responseCode = "204", description = "Peca desativada")
+    @APIResponse(responseCode = "409", description = "Ha OS que nao esta Entregue nem Cancelada (RN-031)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @APIResponse(responseCode = "503", description = "OS ou login de servico indisponivel; nada foi excluido",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @APIResponse(responseCode = "404", description = "Peca nao encontrada",
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public Response delete(@PathParam("uuid") UUID uuid) {

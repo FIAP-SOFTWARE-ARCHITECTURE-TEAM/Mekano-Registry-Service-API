@@ -152,6 +152,10 @@ public class ClienteResource {
     @Path("/{uuid}")
     @Operation(summary = "Desativar cliente", description = "Executa soft delete do cliente (isActive=false).")
     @APIResponse(responseCode = "204", description = "Cliente desativado")
+    @APIResponse(responseCode = "409", description = "Ha OS que nao esta Entregue nem Cancelada (RN-031)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @APIResponse(responseCode = "503", description = "OS ou login de servico indisponivel; nada foi excluido",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @APIResponse(responseCode = "404", description = "Cliente nao encontrado",
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public Response delete(@PathParam("uuid") UUID uuid) {

@@ -1,0 +1,19 @@
+# Override SOMENTE para o CI: OS e login falsos para o DELETE de cliente e peca (RN-031).
+# Uso: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d
+services:
+  os-stub:
+    image: node:22-alpine
+    command: ["node", "/app/os-stub.mjs"]
+    volumes:
+      - ./scripts/ci/os-stub.mjs:/app/os-stub.mjs:ro
+    networks:
+      - registry-net
+
+  registry-api:
+    environment:
+      OS_API_URL: http://os-stub:9000/api/v1
+      AUTH_API_URL: http://os-stub:9000
+      REGISTRY_SERVICE_SECRET: somente-ci
+    depends_on:
+      os-stub:
+        condition: service_started

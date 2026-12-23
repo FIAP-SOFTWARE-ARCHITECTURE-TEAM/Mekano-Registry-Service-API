@@ -8,6 +8,7 @@ import com.fiap.mekano.registry.domain.port.in.EnderecoCommand;
 import com.fiap.mekano.registry.domain.port.in.UpdateClienteCommand;
 import com.fiap.mekano.registry.domain.port.out.ClienteRepositoryPort;
 import com.fiap.mekano.registry.domain.port.out.VeiculoRepositoryPort;
+import com.fiap.mekano.registry.domain.port.out.OrdemServicoQueryPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -39,6 +40,9 @@ class ClienteServiceTest {
 
     @Mock
     private VeiculoRepositoryPort veiculoRepository;
+
+    @Mock
+    OrdemServicoQueryPort ordemServicoQuery;
 
     @InjectMocks
     private ClienteService clienteService;
@@ -248,5 +252,29 @@ class ClienteServiceTest {
         return Cliente.create(
                 nome, CPF, "maria@example.com", "11999999999",
                 "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000");
+    }
+
+    @Test
+    void naoExcluiComOsNaoEncerrada() {
+        UUID id = UUID.randomUUID();
+        when(ordemServicoQuery.existeNaoEncerradaDoCliente(id)).thenReturn(true);
+
+        assertThatThrownBy(() -> clienteService.delete(id))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("status", 409);
+        verify(clienteRepository, never()).markAsDeleted(id);
+        verify(veiculoRepository, never()).markAllAsDeletedByCliente(id);
+    }
+
+    @Test
+    void naoExcluiQuandoOsNaoResponde() {
+        UUID id = UUID.randomUUID();
+        when(ordemServicoQuery.existeNaoEncerradaDoCliente(id)).thenThrow(new AppException(503, "indisponivel"));
+
+        assertThatThrownBy(() -> clienteService.delete(id))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("status", 503);
+        verify(clienteRepository, never()).markAsDeleted(id);
+        verify(veiculoRepository, never()).markAllAsDeletedByCliente(id);
     }
 }

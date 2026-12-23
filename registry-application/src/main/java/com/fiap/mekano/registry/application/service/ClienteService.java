@@ -9,6 +9,7 @@ import com.fiap.mekano.registry.domain.port.in.CreateClienteCommand;
 import com.fiap.mekano.registry.domain.port.in.EnderecoCommand;
 import com.fiap.mekano.registry.domain.port.in.UpdateClienteCommand;
 import com.fiap.mekano.registry.domain.port.out.ClienteRepositoryPort;
+import com.fiap.mekano.registry.domain.port.out.OrdemServicoQueryPort;
 import com.fiap.mekano.registry.domain.port.out.VeiculoRepositoryPort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -25,7 +26,11 @@ public class ClienteService implements ClienteServicePort {
     private final ClienteRepositoryPort clienteRepository;
     private final VeiculoRepositoryPort veiculoRepository;
 
-    public ClienteService(ClienteRepositoryPort clienteRepository, VeiculoRepositoryPort veiculoRepository) {
+    private final OrdemServicoQueryPort ordemServicoQuery;
+
+    public ClienteService(ClienteRepositoryPort clienteRepository, VeiculoRepositoryPort veiculoRepository,
+                          OrdemServicoQueryPort ordemServicoQuery) {
+        this.ordemServicoQuery = ordemServicoQuery;
         this.clienteRepository = clienteRepository;
         this.veiculoRepository = veiculoRepository;
     }
@@ -124,6 +129,10 @@ public class ClienteService implements ClienteServicePort {
     @Override
     @Transactional
     public void delete(UUID id) {
+        // RN-031: consulta antes de qualquer acesso ao banco, para nao segurar conexao durante a chamada.
+        if (ordemServicoQuery.existeNaoEncerradaDoCliente(id)) {
+            throw new AppException(409, Messages.get("cliente.delete.os.nao.encerrada", id));
+        }
         clienteRepository.markAsDeleted(id);
         // RN-032: inativar o cliente inativa seus veiculos na mesma transacao.
         veiculoRepository.markAllAsDeletedByCliente(id);

@@ -56,11 +56,15 @@ jobs:
         env:
           GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
           AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          OS_API_URL: ${{ vars.OS_API_URL }}
+          AUTH_API_URL: ${{ vars.AUTH_API_URL }}
         run: |
           faltando=()
           declare -A obrigatorios=(
             [AWS_ROLE_ARN]='GitHub vars.AWS_ROLE_ARN'
             [GHCR_PULL_TOKEN]='GitHub secrets.GHCR_PULL_TOKEN (PAT classic com read:packages)'
+            [OS_API_URL]='GitHub vars.OS_API_URL (URL da OS com /api/v1)'
+            [AUTH_API_URL]='GitHub vars.AUTH_API_URL (base da função de login)'
           )
           for nome in "${!obrigatorios[@]}"; do
             valor="${!nome:-}"
@@ -89,6 +93,7 @@ jobs:
           }
           verificar "Cluster EKS $EKS_CLUSTER_NAME (Mekano-Infrastructure-K8s / OS)" aws eks describe-cluster --name "$EKS_CLUSTER_NAME"
           verificar "Segredo $AUTH_SECRETS_PREFIX/jwt-public-key com valor (Mekano-Serverless)" aws secretsmanager get-secret-value --secret-id "$AUTH_SECRETS_PREFIX/jwt-public-key"
+          verificar "Segredo $AUTH_SECRETS_PREFIX/servico/registry com valor (Mekano-Serverless)" aws secretsmanager get-secret-value --secret-id "$AUTH_SECRETS_PREFIX/servico/registry"
           verificar "Segredo do banco mekano/prod/mekano-registry-service/db (workflow Infra Database)" aws secretsmanager get-secret-value --secret-id "mekano/prod/mekano-registry-service/db"
           if [ ${#faltando[@]} -gt 0 ]; then
             echo "::error::Deploy abortado: recursos AWS ausentes, sem valor ou sem permissão de leitura."
@@ -196,6 +201,8 @@ jobs:
     env:
       DEPLOY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
       IRSA_ROLE_ARN: ${{ needs.infra-app.outputs.irsa_role_arn }}
+      OS_API_URL: ${{ vars.OS_API_URL }}
+      AUTH_API_URL: ${{ vars.AUTH_API_URL }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -220,7 +227,7 @@ jobs:
         run: |
           AUTH_DIR="$RUNNER_TEMP/auth"
           trap 'rm -rf "$AUTH_DIR"' EXIT
-          bash .github/scripts/auth-secrets.sh "$AUTH_DIR"
+          bash .github/scripts/auth-secrets.sh "$AUTH_DIR" registry
           SECRET_JSON=$(aws secretsmanager get-secret-value \
             --secret-id "mekano/prod/mekano-registry-service/db" \
             --query SecretString \
@@ -244,6 +251,7 @@ jobs:
             --from-literal=REGISTRY_DB_USER="$DB_USER" \
             --from-literal=REGISTRY_DB_PASSWORD="$DB_PASSWORD" \
             --from-file=REGISTRY_JWT_PUBLIC_KEY="$AUTH_DIR/publicKey.pem" \
+            --from-file=REGISTRY_SERVICE_SECRET="$AUTH_DIR/service-secret" \
             --dry-run=client -o yaml | kubectl apply -f -
 
       - name: Apply manifests
