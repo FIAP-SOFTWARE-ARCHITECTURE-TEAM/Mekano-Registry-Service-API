@@ -7,3 +7,6 @@ data:
   # Banco e REGISTRY_JWT_PUBLIC_KEY vêm do Secret mekano-registry-service-secret.
   # O Registry não chama outros serviços nem usa filas: não há URL de login nem segredo de serviço.
   QUARKUS_PROFILE: "prod"
+
+  # Traces para o Tempo do namespace observability (RN-056); OTEL_SDK_DISABLED="true" desliga
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://tempo.observability.svc.cluster.local:4317"
