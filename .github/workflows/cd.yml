@@ -266,4 +266,4 @@ jobs:
             --for=jsonpath='{.status.loadBalancer.ingress[0].hostname}' --timeout=300s
           HOST=$(kubectl get service mekano-registry-internal --namespace "$K8S_NAMESPACE" \
             -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-          echo "REGISTRY_API_URL=http://$HOST/api/v4" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "REGISTRY_API_URL=http://$HOST/api/v4" | tee -a "$GITHUB_STEP_SUMMARY"  # NOSONAR - URL interna na VPC, sem TLS (ADR-025)
