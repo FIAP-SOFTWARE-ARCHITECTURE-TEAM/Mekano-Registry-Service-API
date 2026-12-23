@@ -9,8 +9,12 @@ import lombok.ToString;
 import java.util.Set;
 
 /**
- * Value Object de telefone brasileiro. Aceita 10 (fixo) ou 11 (celular)
- * digitos e valida o DDD contra a lista da ANATEL.
+ * Value Object de telefone brasileiro (RN-061, CR-004).
+ *
+ * <p>Aceita somente digitos, 10 (fixo) ou 11 (celular), com DDD valido (lista
+ * da ANATEL) e sem DDI. Valor com DDI, mascara, espacos, letras ou outro
+ * tamanho e recusado (ERR-017); nao ha normalizacao silenciosa. O Billing
+ * acrescenta o {@code 55} ao enviar o aviso por WhatsApp.
  */
 @Getter
 @EqualsAndHashCode
@@ -32,17 +36,9 @@ public final class Telefone {
     private final String value;
 
     public Telefone(String value) {
-        if (value == null || value.isBlank()) {
-            throw new AppException(400, Messages.get("telefone.invalid", value == null ? "null" : value.strip()));
+        if (value == null || !value.matches("^[0-9]{10,11}$") || !VALID_DDDS.contains(value.substring(0, 2))) {
+            throw new AppException(400, Messages.get("telefone.invalid"));
         }
-        String digits = value.strip().replaceAll("\\D", "");
-        if (digits.length() < 10 || digits.length() > 11) {
-            throw new AppException(400, Messages.get("telefone.invalid", value.strip()));
-        }
-        String ddd = digits.substring(0, 2);
-        if (!VALID_DDDS.contains(ddd)) {
-            throw new AppException(400, Messages.get("telefone.invalid", value.strip()));
-        }
-        this.value = digits;
+        this.value = value;
     }
 }

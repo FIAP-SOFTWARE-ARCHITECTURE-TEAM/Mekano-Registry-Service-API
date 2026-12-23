@@ -9,6 +9,7 @@ import com.fiap.mekano.registry.rest.dto.UpdatePecaRequest;
 import com.fiap.mekano.registry.rest.exception.ProblemDetail;
 import com.fiap.mekano.registry.rest.mapper.PecaDtoMapper;
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -51,8 +52,7 @@ public class PecaResource {
         this.mapper = mapper;
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"almoxarife", "administrador"})
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Cadastrar peca no catalogo")
@@ -69,8 +69,7 @@ public class PecaResource {
         return Response.created(location).entity(response).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"recepcionista", "mecanico", "almoxarife", "administrador", "service:os"})
     @GET
     @Operation(summary = "Listar pecas do catalogo")
     @APIResponse(responseCode = "200", description = "Lista paginada de pecas",
@@ -94,8 +93,7 @@ public class PecaResource {
                 content, normalizedPage, normalizedSize, total, Pagination.totalPages(total, normalizedSize))).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"recepcionista", "mecanico", "almoxarife", "administrador", "service:os"})
     @GET
     @Path("/{uuid}")
     @Operation(summary = "Buscar peca por UUID")
@@ -107,8 +105,7 @@ public class PecaResource {
         return Response.ok(mapper.toResponse(service.findById(uuid))).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"almoxarife", "administrador"})
     @PUT
     @Path("/{uuid}")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -125,12 +122,15 @@ public class PecaResource {
         return Response.ok(mapper.toResponse(service.update(uuid, mapper.toCommand(request)))).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"almoxarife", "administrador"})
     @DELETE
     @Path("/{uuid}")
     @Operation(summary = "Desativar peca")
     @APIResponse(responseCode = "204", description = "Peca desativada")
+    @APIResponse(responseCode = "409", description = "Ha OS que nao esta Entregue nem Cancelada (RN-031)",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
+    @APIResponse(responseCode = "503", description = "OS ou login de servico indisponivel; nada foi excluido",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     @APIResponse(responseCode = "404", description = "Peca nao encontrada",
             content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ProblemDetail.class)))
     public Response delete(@PathParam("uuid") UUID uuid) {
@@ -138,8 +138,7 @@ public class PecaResource {
         return Response.noContent().build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"almoxarife", "administrador"})
     @PATCH
     @Path("/{uuid}/reativar")
     @Operation(summary = "Reativar peca")

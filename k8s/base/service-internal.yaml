@@ -1,0 +1,18 @@
+# NLB interno (só dentro da VPC) usado pela função de login do Mekano-Serverless (ADR-025).
+# O hostname deste Service, com /api/v4, é a variável REGISTRY_API_URL do Serverless.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mekano-registry-internal
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    service.beta.kubernetes.io/aws-load-balancer-internal: "true"
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: mekano-registry-service
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8081
+      protocol: TCP

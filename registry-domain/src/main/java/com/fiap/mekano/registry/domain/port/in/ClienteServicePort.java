@@ -14,6 +14,9 @@ public interface ClienteServicePort {
 
     Cliente update(UUID id, UpdateClienteCommand command);
 
+    /** Correcao administrativa do CPF (RN-034, RN-058): so o CPF, com auditoria. */
+    Cliente corrigirDocumento(UUID id, CorrigirDocumentoCommand command);
+
     Cliente findById(UUID id);
 
     List<Cliente> findAll(int page, int size, String sort, String nome, Boolean isActive);

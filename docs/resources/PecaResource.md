@@ -13,7 +13,7 @@ Este resource mantém apenas a **identidade e o preço de catálogo** da peça: 
 
 > **Esse resource existe pois** o RF12 do monólito (`Gerenciar Peças e Insumos`) exigia código, descrição e valor, mas o monólito mantinha `saldoAtual`/`saldoReservado` dentro da própria entidade `Peca`. Na Fase 4 esse campo foi extraído: o Registry guarda o que a peça **é** e o Supplies guarda **quantas existem**. A RF13 (reservar ao aprovar orçamento) e a RF16 (retirar peças na execução) consomem o `valorUnitario` daqui e o saldo de lá — nunca os dois no mesmo banco.
 
-> **Autenticação:** `@RolesAllowed("admin")` está **comentado com `TODO`** em todos os métodos.
+> **Autenticação (RN-046-4):** `@RolesAllowed` em todos os métodos. Perfis do JWT (claim `groups`); o `administrador` e listado explicitamente em cada operação (herda recepcionista, mecânico e almoxarife, RN-046). Sem token ou com token inválido: `401` (`application/problem+json`, ERR-070); perfil sem permissão: `403`. Matriz completa em `specs/SECURITY.md` §2.2. Escrita (`POST`, `PUT`, `DELETE`, `PATCH .../reativar`): `almoxarife`, `administrador`. Leitura (`GET`): `recepcionista`, `mecanico`, `almoxarife`, `administrador`, `service:os`.
 
 ---
 

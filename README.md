@@ -1,304 +1,168 @@
 # Mekano Registry Service API
 
-API de cadastro e catálogo do projeto **Mekano** — **Fase 4**.
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API&metric=alert_status)](https://sonarcloud.io/summary/overall?id=FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API) [![Cobertura](https://sonarcloud.io/api/project_badges/measure?project=FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API&metric=coverage)](https://sonarcloud.io/summary/overall?id=FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API)
 
-> **Status atual:** Implementação dos Sprints 0–5 concluída — CRUDs, catálogo, batch, seed, OpenAPI, hardening, integração E2E com o Supplies, testes e Postman. PRs #1–#6 mergeados; tag local `v4.0.0` criada (push da tag não executado).
+Serviço de **cadastros**: clientes (pessoa física, CPF), veículos, catálogo de peças e serviços e usuários da equipe. Atende às rotas internas usadas pelo login e à consulta em lote de peças do Supplies. Estoque é do Supplies; OS, orçamento e pagamento são de outros serviços.
 
-> **Prefixo de todos os endpoints:** `/api/v4`
->
-> Exemplo: `GET http://localhost:8081/api/v4/clientes`
+**Banco: PostgreSQL (relacional, próprio).** CPF e placa únicos, vínculo veículo-cliente e inativação em cascata dependem de integridade referencial e restrições.
 
-### Status dos sprints
+Stack: Java 17, Quarkus 3.36, Maven multi-módulo, Flyway.
 
-| Sprint | Escopo | Status |
+## Arquitetura do produto
+
+```mermaid
+flowchart LR
+    U["Cliente e equipe"] -->|login| SLS["Serverless: login JWT"]
+    SLS -->|REST interno| REG["Registry<br/>PostgreSQL"]
+    U -->|REST com JWT| OS["OS<br/>PostgreSQL"]
+    U -->|REST com JWT| BIL["Billing<br/>PostgreSQL"]
+    U -->|REST com JWT| EXE["Execution<br/>DynamoDB"]
+    U -->|REST com JWT| REG
+    U -->|REST com JWT| SUP["Supplies<br/>PostgreSQL"]
+    OS -->|"SNS os-events.fifo"| BIL
+    OS -->|"SNS os-events.fifo"| EXE
+    OS -->|"SNS os-events.fifo"| SUP
+    BIL -->|"SQS os-inbound.fifo"| OS
+    EXE -->|"SQS os-inbound.fifo"| OS
+    SUP -->|"SQS os-inbound.fifo"| OS
+    OS -->|REST| REG
+    SUP -->|REST| REG
+    REG -->|"REST (RN-031)"| OS
+    BIL -->|REST| REG
+    BIL -->|REST| OS
+    EXE -->|REST| OS
+    BIL <-->|"pagamento e webhook"| MP["Mercado Pago"]
+    BIL -->|avisos| WA["Evolution API (WhatsApp)"]
+    classDef atual fill:#ffd54f,stroke:#e65100,stroke-width:3px,color:#000
+    class REG atual
+```
+
+## Integrações deste serviço
+
+O Registry **não publica nem consome eventos**. Responde a chamadas REST e faz uma única chamada de saída: consulta a OS antes de excluir cliente ou peça.
+
+```mermaid
+flowchart LR
+    SLS["Serverless (login)"] -->|"POST /internal/auth/**"| REG["Registry"]
+    OS["OS"] -->|"clientes, veículos, peças e serviços"| REG
+    BIL["Billing"] -->|"telefone do cliente"| REG
+    SUP["Supplies"] -->|"POST /internal/pecas/batch"| REG
+    REG -->|"GET /internal/os/nao-encerradas"| OS2["OS"]
+    REG -->|"POST /auth/token/servico"| SLS
+    REG --> DB[("PostgreSQL")]
+```
+
+### Exclusão de cliente e peça (RN-031)
+
+Antes de `DELETE /clientes/{uuid}` e `DELETE /pecas/{uuid}`, o Registry consulta a OS com um token próprio (`service:registry`, guardado em cache; o token de quem chamou nunca é repassado).
+
+| Resposta da consulta | Resultado do DELETE |
+|---|---|
+| Sem OS fora de Entregue e Cancelada | 204 (exclusão lógica) |
+| Há OS não encerrada | **409**, nada é excluído |
+| OS ou login indisponível, segredo ausente ou resposta inesperada | **503**, nada é excluído |
+
+| Variável | Uso | Padrão local |
 |---|---|---|
-| 0 | Fundação: POMs, compose, Dockerfile, CI e ADRs | ✅ Implementado |
-| 1 | Clientes e veículos | ✅ Implementado |
-| 2 | Peças, serviços e batch interno | ✅ Implementado |
-| 3 | Seed, OpenAPI, Postman base e documentação | ✅ Implementado |
-| 4 | Integração e hardening | ✅ Implementado e mergeado (PR #5); tag local `v4.0.0` criada |
-| 5 | Testes e Postman | ✅ Implementado e mergeado (PR #6); detalhes em `docs/05-testes-e-postman.md` |
+| `OS_API_URL` | Base da OS, com `/api/v1` | `http://localhost:8080/api/v1` |
+| `AUTH_API_URL` | Base da função de login | `http://localhost:3000` |
+| `REGISTRY_SERVICE_SECRET` | Segredo de `service:registry` (`mekano/<env>/auth/servico/registry`) | vazio (DELETE responde 503) |
+| `REGISTRY_SERVICE_ID` | Identificador no login | `registry` |
 
----
+No Compose deste repositório, sem uma OS e um login no ar, o DELETE de cliente e peça responde 503. Para testar sem eles, some o override do CI, que sobe um stub: `docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build`.
 
-## 1. O que este serviço faz
+## Saga coreografada
 
-O Registry é o serviço de **dados mestres e catálogo** do Mekano. Ele é responsável por:
+**Escolha:** Saga coreografada por eventos, sem orquestrador central (RN-049, ADR-010).
 
-- CRUD de **clientes**;
-- CRUD de **veículos**;
-- CRUD de **peças/insumos** (somente catálogo: código, descrição e valor);
-- CRUD de **serviços**;
-- Endpoint interno de **consulta em lote de peças** para o serviço de Supplies.
+**Justificativa:** os serviços ficam menos acoplados, não há um orquestrador que seja ponto único de falha e a solução reaproveita o que a OS e a Execução já usavam (outbox transacional e consumidor idempotente por `eventId`). O custo é que o fluxo fica distribuído e precisa ser rastreado pelos eventos, o que é compensado com `X-Correlation-Id` e `traceparent` propagados nas mensagens.
 
-## 2. O que este serviço NÃO faz
+| Passo | Eventos | Se falhar ou for desfeito | Quem compensa |
+|---|---|---|---|
+| 1. Abertura da OS | `OrdemDeServicoCriada` (OS) | `OSCancelada` | Execution tira a OS da fila |
+| 2. Diagnóstico e orçamento | `DiagnosticoFinalizado` (OS), `OrcamentoGerado` (Billing) | `OrcamentoReprovado` ou `OrcamentoExpirado` (72 h) | OS cancela a OS (no adendo, só descarta os itens pendentes) |
+| 3. Aprovação e reserva de peças | `OrcamentoAprovado` (Billing), `ReservaPecasSolicitada` (OS) | `ReservaPecasRecusada` (Supplies): peça inexistente ou inativa | OS volta a aguardar aprovação e publica `RefazerOrcamentoSolicitado`; Billing refaz o orçamento; Execution tira a OS da fila |
+| 4. Finalização e cobrança | `ExecucaoFinalizada` (Execution), `OSFinalizada` (OS) | `CobrancaFalhou` (Billing) | OS volta ao status anterior; Supplies desfaz a baixa; Execution reabre o reparo |
+| 5. Pagamento e entrega | `PagamentoConfirmado` (Billing) | `PagamentoEstornado` | OS bloqueia a entrega |
+| Cancelamento da OS | `OSCancelada` (OS) | etapa terminal | Supplies libera e devolve peças; Billing cancela a cobrança ou estorna; Execution encerra |
 
-- **Estoque** (saldo atual, saldo reservado, estoque mínimo e movimentos) — pertence ao `Mekano-Supplies-Purchase-Request-Service-API`;
-- Requisição de compra;
-- NF de entrada;
-- Ordens de serviço, orçamentos, pagamentos, WhatsApp e autenticação.
+**O que este serviço compensa:** **nada**. O Registry não participa da Saga: fornece dados de referência por REST e não muda estado em resposta a eventos.
 
-A separação é intencional: o Registry é **catálogo**; o Supplies é **estoque + compras + NF**.
-A decisão está registrada em [`docs/adr/ADR-003-catalogo-de-pecas.md`](docs/adr/ADR-003-catalogo-de-pecas.md).
+## Executar localmente
 
----
-
-## 3. Stack
-
-| Item | Versão/uso |
-|---|---|
-| Java | 17 |
-| Quarkus | 3.36.0 |
-| Maven | Multi-módulo (wrapper) |
-| PostgreSQL | 16 |
-| Flyway | Migrations |
-| Hibernate ORM / Panache | Persistência |
-| MapStruct | Mapeamento |
-| Lombok | Redução de boilerplate |
-| SmallRye OpenAPI | Swagger/OpenAPI |
-| JUnit 5 / AssertJ / Mockito / RestAssured | Testes |
-
-## 4. Arquitetura
-
-Clean Architecture, com os mesmos padrões do monólito Mekano:
-
-```text
-registry-rest            (Quarkus app / resources / DTOs)
-  ├── registry-application (services / use cases)
-  ├── registry-infrastructure (JPA / repos / mappers / migrations)
-  └── registry-domain (models / VOs / ports / exceptions)
-```
-
-- Pacotes base: `com.fiap.mekano.registry.*`
-- Prefixo REST: `quarkus.rest.path=/api/v4`
-- Banco: `mekano_registry`
-- Porta da API: `8081`
-- Porta do PostgreSQL: `5433`
-
-Detalhes em [`docs/01-arquitetura.md`](docs/01-arquitetura.md).
-
----
-
-## 5. Como rodar localmente
-
-### 5.1 Pré-requisitos
-
-- Java 17
-- Docker Desktop
-- Maven Wrapper (`./mvnw` / `mvnw.cmd`)
-
-### 5.2 Subir banco + API com Docker Compose
+Pré-requisitos: Java 17, Docker e Node.js (para os tokens de teste).
 
 ```bash
-docker compose up -d --build
+export $(node scripts/gerar-jwt-teste.mjs)    # REGISTRY_JWT_PUBLIC_KEY, JWT_TESTE, JWT_SERVICO, JWT_AUTH
+docker compose up -d --build                  # API 8081, PostgreSQL 5433
 ```
 
-A API ficará disponível em:
+Modo dev: `docker compose up -d registry-db` e `./mvnw quarkus:dev -pl registry-rest -am`. As migrations criam dados de demonstração fictícios, inclusive o primeiro administrador (ver [UsuarioEquipeResource](docs/resources/UsuarioEquipeResource.md)). Mais em [docs/06-operacao-local.md](docs/06-operacao-local.md).
 
-- API: `http://localhost:8081/api/v4`
-- Swagger UI: `http://localhost:8081/q/swagger-ui`
-- Health: `http://localhost:8081/q/health`
-- Métricas: `http://localhost:8081/q/metrics`
+## API
 
-### 5.3 Rodar em modo dev (Maven)
+Prefixo `/api/v4`. Exige JWT (`iss`/`aud` `mekano-api`, perfil em `groups`).
+
+| Rotas | Perfis |
+|---|---|
+| `/clientes`, `/veiculos` (escrita) | recepcionista, administrador (excluir e reativar: só administrador) |
+| `PATCH /clientes/{uuid}/documento`, `POST /usuarios-equipe` | administrador |
+| `/pecas`, `/servicos` | leitura para a equipe e `service:os`; escrita restrita |
+| `POST /internal/pecas/batch` | `service:supplies-purchase` |
+| `POST /internal/auth/**` | `service:auth`; o Ingress bloqueia `/api/registry/internal` |
+
+Swagger UI em `http://localhost:8081/q/swagger-ui` e OpenAPI em `/q/openapi`, **habilitados em todos os perfis**.
+
+No cluster, o Ingress só publica a API (não publica `/q`), então use port-forward:
 
 ```bash
-docker compose up -d registry-db
-./mvnw quarkus:dev -pl registry-rest -am
+kubectl -n mekano port-forward svc/mekano-registry-service 9080:80
+# http://localhost:9080/q/swagger-ui
 ```
 
-No Windows:
+Coleção Postman: [Mekano-Registry](docs/postman/Mekano-Registry.postman_collection.json) (variáveis `baseUrl`, `token`, `serviceToken`, `authToken`). Contratos: [docs/04-contratos-api.md](docs/04-contratos-api.md) e [docs/resources](docs/resources).
 
-```powershell
-docker compose up -d registry-db
-.\mvnw.cmd quarkus:dev -pl registry-rest -am
-```
-
-### 5.4 Resetar banco e reaplicar migrations/seed
+## Testes e cobertura
 
 ```bash
-docker compose down -v
-docker compose up -d --build
+./mvnw -B verify   # testes com H2, sem Docker
 ```
 
-> As migrations são **finais** (sem migrations de correção). Durante a fase acadêmica, alterações de schema devem ser feitas na migration original e o volume recriado.
+Relatório agregado: `registry-coverage/target/site/jacoco/index.html`. O build falha abaixo de **80%** de instruções e linhas (RN-052).
 
----
+**Evidência medida com JaCoCo em 23/12/2026** (`verify` local com sucesso: 232 testes, 0 falhas, 0 erros, 0 ignorados):
 
-## 6. Banco de dados e DBeaver
+| Escopo | Linhas | Instruções | Ramos |
+|---|---|---|---|
+| Agregado | **93,3%** (1411/1513) | 92,7% | 69,5% |
 
-Após subir os containers:
+SonarCloud: [FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API](https://sonarcloud.io/summary/overall?id=FIAP-SOFTWARE-ARCHITECTURE-TEAM_Mekano-Registry-Service-API). O plano Free só analisa a branch principal e os PRs voltados para ela, então os badges refletem essa branch e podem não incluir o que ainda está em PR.
 
-| Configuração | Valor |
-|---|---|
-| Driver | PostgreSQL |
-| Host | `localhost` |
-| Porta | `5433` |
-| Database | `mekano_registry` |
-| Usuário | `mekano` |
-| Senha | `mekano` |
+## CI/CD e deploy
 
-Passo a passo no DBeaver:
+- **CI** ([ci.yml](.github/workflows/ci.yml)), em push (`main`, `feature/**`, `test/**`) e PR para `main`: `verify`, Compose, Newman e SonarCloud.
+- **CD** ([cd.yml](.github/workflows/cd.yml)), em push na `main` ou manual: imagem no GHCR, `terraform/app` e deploy no EKS `mekano-eks`, namespace `mekano`. Cria também o NLB interno `mekano-registry-internal` e mostra no resumo o valor de `REGISTRY_API_URL` a cadastrar no Serverless.
+- Antes: rede e cluster (repositório da OS), banco ([infra-database.yml](.github/workflows/infra-database.yml)), chave pública do JWT no Secrets Manager (Serverless), variáveis `AWS_ROLE_ARN`, `OS_API_URL` (no cluster, `http://mekano-os-service.mekano.svc.cluster.local/api/v1`) e `AUTH_API_URL`, secret `GHCR_PULL_TOKEN` e o segredo `mekano/<env>/auth/servico/registry` com valor no Secrets Manager (`<env>` = `vars.AUTH_ENVIRONMENT`, padrão `dev`). O preflight aborta se faltar algum.
 
-1. **Database → New Database Connection → PostgreSQL**.
-2. Preencha host, porta, database, usuário e senha conforme a tabela.
-3. Teste a conexão e finalize.
-4. As tabelas estarão no schema `public`.
+> **Estado do deploy:** os workflows, o Terraform e os manifestos existem no repositório, mas o deploy da fase 4 **ainda não foi executado nem validado na AWS** (22/12/2026).
 
-Detalhes em [`docs/06-operacao-local.md`](docs/06-operacao-local.md).
+## Observabilidade
 
----
+- Métricas Prometheus em `/q/metrics`; os pods têm as anotações `prometheus.io/*`.
+- Logs em JSON no perfil `prod`, com `X-Correlation-Id` (recebido ou gerado) e `traceId`.
+- Traces OpenTelemetry por OTLP (`OTEL_EXPORTER_OTLP_ENDPOINT`, desligue com `OTEL_SDK_DISABLED=true`); o contexto segue nas mensagens pelo atributo `traceparent`.
+- Painéis, alertas e a pilha (Prometheus, Grafana, Loki, Tempo, Alloy) ficam em [Mekano-infrastructure-Observability](https://github.com/FIAP-SOFTWARE-ARCHITECTURE-TEAM/Mekano-infrastructure-Observability).
 
-## 7. Seed inicial
+## Documentação
 
-A migration `V5__seed_dados_iniciais.sql` cria dados de demonstração com UUIDs fixos:
+Índice em [docs/README.md](docs/README.md): [arquitetura](docs/01-arquitetura.md), [modelo de dados](docs/03-modelo-de-dados.md), [ADRs](docs/adr).
 
-| Entidade | UUID |
-|---|---|
-| Cliente | `11111111-1111-1111-1111-111111111111` |
-| Veículo | `22222222-2222-2222-2222-222222222222` |
-| Serviço — Troca de Óleo | `33333333-3333-3333-3333-333333333333` |
-| Serviço — Alinhamento e Balanceamento | `44444444-4444-4444-4444-444444444444` |
-| Peça — `PEA-001` | `55555555-5555-5555-5555-555555555555` |
-| Peça — `PEA-002` | `66666666-6666-6666-6666-666666666666` |
+## Repositórios do produto
 
-> O seed do Registry cria apenas o **catálogo** das peças. O estoque inicial das mesmas peças é criado pelo seed do Supplies (`V6__seed_estoque_inicial.sql`).
-
----
-
-## 8. Endpoints
-
-### 8.1 Públicos
-
-| Método | Endpoint | Descrição |
-|---|---|---|
-| POST/GET/PUT/DELETE/PATCH | `/api/v4/clientes` | CRUD de clientes; `PATCH /{uuid}/reativar` |
-| POST/GET/PUT/DELETE/PATCH | `/api/v4/veiculos` | CRUD de veículos; `PATCH /{uuid}/reativar` |
-| POST/GET/PUT/DELETE/PATCH | `/api/v4/pecas` | CRUD de peças (catálogo) |
-| POST/GET/PUT/DELETE/PATCH | `/api/v4/servicos` | CRUD de serviços |
-
-Filtros e paginação dos endpoints implementados:
-
-- `GET /api/v4/clientes?page=0&size=20&nome=Cliente&isActive=true`
-- `GET /api/v4/veiculos?page=0&size=20&clienteUuid=...&placa=ABC1D23&isActive=true`
-- `GET /api/v4/pecas?page=0&size=20&codigo=PEA&descricao=Filtro&isActive=true`
-- `GET /api/v4/servicos?page=0&size=20&nome=Troca&isActive=true`
-- `page` default `0`, `size` default `20` (máximo `100`), resposta com `content`, `page`, `size`, `totalElements` e `totalPages`.
-- Erros no padrão RFC 7807 (`application/problem+json`).
-
-### 8.2 Interno
-
-| Método | Endpoint | Descrição |
-|---|---|---|
-| POST | `/api/v4/internal/pecas/batch` | Consulta em lote de peças para o Supplies |
-
-Contratos completos em [`docs/04-contratos-api.md`](docs/04-contratos-api.md). Guias detalhados por resource (endpoints, DTOs, diagramas Mermaid, regras e consumidores):
-
-| Guia | Resource |
-|---|---|
-| [`docs/resources/ClienteResource.md`](docs/resources/ClienteResource.md) | `/clientes` — RF01, CPF imutável e soft delete |
-| [`docs/resources/VeiculoResource.md`](docs/resources/VeiculoResource.md) | `/veiculos` — RF02, placa única e vínculo com cliente ativo |
-| [`docs/resources/PecaResource.md`](docs/resources/PecaResource.md) | `/pecas` — RF12 somente catálogo, sem estoque |
-| [`docs/resources/ServicoResource.md`](docs/resources/ServicoResource.md) | `/servicos` — RF03, catálogo de preços |
-| [`docs/resources/PecaBatchResource.md`](docs/resources/PecaBatchResource.md) | `/internal/pecas/batch` — único contrato interno com o Supplies |
-
-O batch recebe de 1 a 100 UUIDs e retorna `pecas` e `naoEncontradas`; peças inativas são incluídas com `isActive=false`.
-OpenAPI: `http://localhost:8081/q/openapi`; Swagger UI: `http://localhost:8081/q/swagger-ui`.
-
----
-
-## 9. Roles (futuras, comentadas)
-
-A autenticação está **fora do escopo** desta fase. Os endpoints estão com `@RolesAllowed` comentado com `TODO`:
-
-| Endpoint | Roles propostas |
-|---|---|
-| Clientes/veículos (leitura/escrita) | `admin`, `atendente` |
-| Clientes/veículos (exclusão/reativação) | `admin` |
-| Peças/serviços | `admin` |
-| Batch interno de peças | `service:supplies-purchase` |
-
-Detalhes em [`docs/07-decisoes-e-riscos.md`](docs/07-decisoes-e-riscos.md).
-
----
-
-## 10. Testes e Postman
-
-```bash
-./mvnw -B verify          # build completo + testes + JaCoCo
-./mvnw test -pl registry-domain      # VOs, entidades e comandos
-./mvnw test -pl registry-application # services com Mockito
-./mvnw test -pl registry-infrastructure # repositorios/mappers/seed com H2
-./mvnw test -pl registry-rest        # REST Assured + health/OpenAPI
-```
-
-- Suíte atual cobre domínio, aplicação, infraestrutura e REST no escopo Registry (`/api/v4`), incluindo CRUD, filtros/paginação, soft delete/reativação, batch interno e seed.
-- Integração e REST usam H2 em memória (`MODE=PostgreSQL`) para não depender de Docker no build; as migrations são exercitadas no PostgreSQL/Docker e pela suíte funcional.
-- CI executa `./mvnw -B verify`, sobe o compose e roda Newman na coleção `v4.0.0`, publicando `**/target/site/jacoco/**` e `newman/report.xml`.
-- Coleção Postman: [`docs/postman/Mekano-Registry.postman_collection.json`](docs/postman/Mekano-Registry.postman_collection.json) (`v4.0.0`).
-- Environment: [`docs/postman/Mekano-Registry-Local.postman_environment.json`](docs/postman/Mekano-Registry-Local.postman_environment.json) (inclui `apiVersion=v4.0.0`).
-
-```bash
-newman run docs/postman/Mekano-Registry.postman_collection.json \
-  -e docs/postman/Mekano-Registry-Local.postman_environment.json \
-  --reporters cli
-```
-
-- A migração do monólito foi feita por **paridade de comportamento no escopo Registry**: testes fora de escopo (OS/orçamento/pagamento/NF/estoque/auth/auditoria/FaultTolerance) não foram copiados; gaps e mapeamentos estão em [`docs/05-testes-e-postman.md`](docs/05-testes-e-postman.md).
-
-### E2E Registry + Supplies
-
-O Compose isolado e o teste de integração ficam em [`docker-compose.e2e.yml`](docker-compose.e2e.yml) e [`scripts/Test-RegistrySuppliesE2E.ps1`](scripts/Test-RegistrySuppliesE2E.ps1). Instruções para subir, testar e remover o ambiente estão em [`docs/06-operacao-local.md`](docs/06-operacao-local.md).
-
----
-
-## 11. Branches e fluxo de entrega
-
-| Branch | Sprint | Objetivo |
-|---|---|---|
-| `start` | Sprint 0 | Estrutura inicial, docs, README, `.gitignore`, POM, compose e CI |
-| `feature/sprint-1-clientes-veiculos` | Sprint 1 | Clientes e veículos |
-| `feature/sprint-2-pecas-servicos-batch` | Sprint 2 | Peças, serviços e batch interno |
-| `feature/sprint-3-seed-docs-openapi` | Sprint 3 | Seed, OpenAPI, Postman e docs |
-| `feature/sprint-4-integracao-entrega` | Sprint 4 | Integração, hardening e release |
-| `test/sprint-5-testes-e-postman` | Sprint 5 | Migração/organização dos testes e Postman |
-
-Regras:
-
-- **Nunca** push direto em `main`.
-- Cada sprint = uma branch + PR para `main`.
-- Exceção única: commit inicial vazio em `main` para viabilizar o primeiro PR.
-- Merge somente com CI verde.
-
-Plano detalhado em [`docs/02-plano-de-tarefas.md`](docs/02-plano-de-tarefas.md).
-
----
-
-## 12. Documentação
-
-| Documento | Conteúdo |
-|---|---|
-| [`docs/00-escopo.md`](docs/00-escopo.md) | Escopo e limites do serviço |
-| [`docs/01-arquitetura.md`](docs/01-arquitetura.md) | Clean Architecture, módulos e dependências |
-| [`docs/02-plano-de-tarefas.md`](docs/02-plano-de-tarefas.md) | Sprints, branches, tarefas e critérios de aceite |
-| [`docs/03-modelo-de-dados.md`](docs/03-modelo-de-dados.md) | Tabelas, migrations e seed |
-| [`docs/04-contratos-api.md`](docs/04-contratos-api.md) | Endpoints públicos e internos |
-| [`docs/05-testes-e-postman.md`](docs/05-testes-e-postman.md) | Migração de testes e Postman |
-| [`docs/06-operacao-local.md`](docs/06-operacao-local.md) | Docker, DBeaver, variáveis e troubleshooting |
-| [`docs/07-decisoes-e-riscos.md`](docs/07-decisoes-e-riscos.md) | ADRs, decisões e riscos |
-| [`docs/resources/ClienteResource.md`](docs/resources/ClienteResource.md) | Guia do resource de clientes |
-| [`docs/resources/VeiculoResource.md`](docs/resources/VeiculoResource.md) | Guia do resource de veículos |
-| [`docs/resources/PecaResource.md`](docs/resources/PecaResource.md) | Guia do catálogo de peças (sem estoque) |
-| [`docs/resources/ServicoResource.md`](docs/resources/ServicoResource.md) | Guia do catálogo de serviços |
-| [`docs/resources/PecaBatchResource.md`](docs/resources/PecaBatchResource.md) | Guia do batch interno consumido pelo Supplies |
-| [`docs/adr/ADR-001-stack.md`](docs/adr/ADR-001-stack.md) | Stack Java 17 + Quarkus + Maven multi-módulo |
-| [`docs/adr/ADR-002-postgresql.md`](docs/adr/ADR-002-postgresql.md) | PostgreSQL 16 + Flyway |
-| [`docs/adr/ADR-003-catalogo-de-pecas.md`](docs/adr/ADR-003-catalogo-de-pecas.md) | Catálogo no Registry × estoque no Supplies |
-| [`docs/adr/ADR-004-comunicacao-rest.md`](docs/adr/ADR-004-comunicacao-rest.md) | REST/JSON, RFC 7807 e paginação |
-| [`docs/adr/ADR-005-migrations-finais.md`](docs/adr/ADR-005-migrations-finais.md) | Migrations finais e seed |
-
----
-
-## 13. Licença
-
-Projeto acadêmico — FIAP. Uso educacional.
+- [OS (ordem de serviço, rede e cluster)](https://github.com/FIAP-SOFTWARE-ARCHITECTURE-TEAM/Mekano-OS-Service-API)
+- [Billing (orçamento e pagamento)](https://github.com/FIAP-SOFTWARE-ARCHITECTURE-TEAM/Mekano-Billing-Service-API)
+- [Supplies (estoque e compras)](https://github.com/FIAP-SOFTWARE-ARCHITECTURE-TEAM/Mekano-Supplies-Purchase-Request-Service-API)
+- [Execution (fila e produção)](https://github.com/FIAP-SOFTWARE-ARCHITECTURE-TEAM/Mekano-Execution-Service-API)
+- [Serverless (login)](https://github.com/FIAP-SOFTWARE-ARCHITECTURE-TEAM/Mekano-Serverless)
+- [Observabilidade](https://github.com/FIAP-SOFTWARE-ARCHITECTURE-TEAM/Mekano-infrastructure-Observability)
+- [Documentação do produto](https://github.com/FIAP-SOFTWARE-ARCHITECTURE-TEAM/Mekano-DOCS)

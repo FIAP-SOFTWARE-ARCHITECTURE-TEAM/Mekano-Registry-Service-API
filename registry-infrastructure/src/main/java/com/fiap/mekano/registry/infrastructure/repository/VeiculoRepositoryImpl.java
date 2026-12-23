@@ -112,6 +112,18 @@ public class VeiculoRepositoryImpl implements VeiculoRepositoryPort {
     }
 
     @Override
+    public void markAllAsDeletedByCliente(UUID clienteUuid) {
+        LocalDateTime agora = LocalDateTime.now();
+        panacheRepository.find("clienteUuid = ?1 and isActive = ?2", clienteUuid, true)
+                .list()
+                .forEach(entity -> {
+                    entity.setIsActive(false);
+                    entity.setDeletedAt(agora);
+                });
+        panacheRepository.flush();
+    }
+
+    @Override
     public void reactivate(UUID id) {
         VeiculoEntity entity = findByUuid(id);
         entity.setIsActive(true);

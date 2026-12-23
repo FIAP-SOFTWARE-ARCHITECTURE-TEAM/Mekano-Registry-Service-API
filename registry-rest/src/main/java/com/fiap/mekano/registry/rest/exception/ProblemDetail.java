@@ -43,6 +43,7 @@ public record ProblemDetail(
             case 422 -> "Entidade nao processavel";
             case 429 -> "Muitas requisicoes";
             case 500 -> "Erro interno do servidor";
+            case 503 -> "Servico indisponivel";
             default -> "Erro";
         };
     }

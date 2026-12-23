@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mekano-registry-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mekano-registry-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mekano-registry-service
+      annotations:
+        # Muda a cada deploy, para os pods relerem ConfigMap e Secret
+        mekano/deploy-id: "REPLACE_WITH_DEPLOY_ID"
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/q/metrics"
+        prometheus.io/port: "8081"
+    spec:
+      serviceAccountName: mekano-registry-service
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 185
+      containers:
+        - name: mekano-registry-service
+          image: ghcr.io/fiap-software-architecture-team/mekano-registry-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: mekano-registry-service-config
+            - secretRef:
+                name: mekano-registry-service-secret
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 1024Mi
+          startupProbe:
+            httpGet:
+              path: /q/health/started
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 18
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: 8081
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: 8081
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3

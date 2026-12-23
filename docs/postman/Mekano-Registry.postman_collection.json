@@ -6,10 +6,50 @@
     "version": "v4.0.0",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
   "item": [
     {
       "name": "Clientes",
       "item": [
+        {
+          "name": "Listar clientes sem token retorna 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 (RN-046)',()=>pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/clientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "clientes"
+              ]
+            }
+          }
+        },
         {
           "name": "Listar clientes",
           "event": [
@@ -1073,6 +1113,16 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{serviceToken}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "POST",
             "header": [
               {
@@ -1099,9 +1149,269 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Login interno",
+      "item": [
+        {
+          "name": "Consulta de cliente por CPF",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200',()=>pm.response.to.have.status(200));",
+                  "pm.test('perfil cliente',()=>pm.expect(pm.response.json().perfil).to.eql('cliente'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"cpf\":\"52998224725\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/auth/clientes/consulta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "auth",
+                "clientes",
+                "consulta"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Consulta de CPF sem cadastro",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404',()=>pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"cpf\":\"11144477735\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/auth/clientes/consulta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "auth",
+                "clientes",
+                "consulta"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Consulta como administrador e negada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403',()=>pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"cpf\":\"52998224725\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/auth/clientes/consulta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "auth",
+                "clientes",
+                "consulta"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verificacao da equipe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200',()=>pm.response.to.have.status(200));",
+                  "pm.test('sem hash',()=>pm.expect(pm.response.text()).to.not.include('$2a$'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"admin\",\"senha\":\"Mekano@Admin2026\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/auth/equipe/verificacao",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "auth",
+                "equipe",
+                "verificacao"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Verificacao com senha errada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401',()=>pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{authToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"usuario\":\"admin\",\"senha\":\"errada\"}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/auth/equipe/verificacao",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "auth",
+                "equipe",
+                "verificacao"
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
+    {
+      "key": "serviceToken",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
     {
       "key": "baseUrl",
       "value": "http://localhost:8081/api/v4"
@@ -1168,6 +1478,10 @@
     },
     {
       "key": "servicoCodigo",
+      "value": ""
+    },
+    {
+      "key": "authToken",
       "value": ""
     }
   ]

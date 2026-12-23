@@ -13,7 +13,7 @@ Mantém o catálogo de tipos de serviço da oficina (nome, descrição opcional 
 
 > **Esse resource existe pois** o RF03 do monólito (`Gerenciar Serviços`: nome, descrição e valor unitário maior que zero) definiu o catálogo de serviços, e o RF05/RF06 permitem incluir serviços na OS e gerar o orçamento. Na Fase 4, esse catálogo foi isolado aqui: o Registry não cria OS, não calcula orçamento e não emite cobrança — apenas fornece o serviço e seu preço.
 
-> **Autenticação:** `@RolesAllowed("admin")` está **comentado com `TODO`** em todos os métodos.
+> **Autenticação (RN-046-4):** `@RolesAllowed` em todos os métodos. Perfis do JWT (claim `groups`); o `administrador` e listado explicitamente em cada operação (herda recepcionista, mecânico e almoxarife, RN-046). Sem token ou com token inválido: `401` (`application/problem+json`, ERR-070); perfil sem permissão: `403`. Matriz completa em `specs/SECURITY.md` §2.2. Escrita (`POST`, `PUT`, `DELETE`, `PATCH .../reativar`): `administrador`. Leitura (`GET`): `recepcionista`, `mecanico`, `administrador`, `service:os`.
 
 ---
 
@@ -162,7 +162,7 @@ GET /api/v4/servicos/{uuid}                    → orçamento lê valorUnitario
 | RF05/RF06: incluir serviços na OS e orçar | Consomem `valorUnitario` daqui |
 | RF11: tempo médio por tipo de serviço | Usa o nome do catálogo como tipo |
 | `EventStorming`: “Serviço Incluído” | Serviço é referenciado por UUID |
-| Roles `admin` | `@RolesAllowed` comentado com `TODO` |
+| Roles `admin` | `administrador` (escrita) e demais perfis da matriz (leitura), via `@RolesAllowed` |
 
 Os DTOs acima **não existem literalmente no monólito**; as RFs/eventos apenas justificam o contrato.
 
