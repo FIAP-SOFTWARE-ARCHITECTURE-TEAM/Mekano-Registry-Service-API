@@ -4,6 +4,7 @@ import com.fiap.mekano.registry.domain.exception.AppException;
 import com.fiap.mekano.registry.domain.model.Peca;
 import com.fiap.mekano.registry.domain.port.in.CreatePecaCommand;
 import com.fiap.mekano.registry.domain.port.out.PecaRepositoryPort;
+import com.fiap.mekano.registry.domain.port.out.OrdemServicoQueryPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +28,9 @@ class PecaServiceTest {
 
     @Mock
     PecaRepositoryPort repository;
+
+    @Mock
+    OrdemServicoQueryPort ordemServicoQuery;
 
     @InjectMocks
     PecaService service;
@@ -64,5 +68,27 @@ class PecaServiceTest {
         assertThatThrownBy(() -> service.reactivate(id))
                 .isInstanceOfSatisfying(AppException.class, exception -> assertThat(exception.getStatus()).isEqualTo(409));
         verify(repository, never()).reactivate(id);
+    }
+
+    @Test
+    void naoExcluiComOsNaoEncerrada() {
+        UUID id = UUID.randomUUID();
+        when(ordemServicoQuery.existeNaoEncerradaComPeca(id)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete(id))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("status", 409);
+        verify(repository, never()).markAsDeleted(id);
+    }
+
+    @Test
+    void naoExcluiQuandoOsNaoResponde() {
+        UUID id = UUID.randomUUID();
+        when(ordemServicoQuery.existeNaoEncerradaComPeca(id)).thenThrow(new AppException(503, "indisponivel"));
+
+        assertThatThrownBy(() -> service.delete(id))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("status", 503);
+        verify(repository, never()).markAsDeleted(id);
     }
 }

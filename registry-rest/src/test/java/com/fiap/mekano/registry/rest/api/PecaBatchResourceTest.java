@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -22,10 +21,10 @@ class PecaBatchResourceTest extends AbstractResourceTest {
     void deveRetornarPecasAtivasInativasENaoEncontradasNaOrdemSolicitada() {
         String ativa = criarPeca("PEA-001", "Filtro", "45.90");
         String inativa = criarPeca("PEA-002", "Pastilha", "120.00");
-        given().when().delete(PECAS + "/" + inativa).then().statusCode(204);
+        autenticado().when().delete(PECAS + "/" + inativa).then().statusCode(204);
         String inexistente = "99999999-9999-9999-9999-999999999999";
 
-        given().contentType("application/json")
+        comPerfil("service:supplies-purchase").contentType("application/json")
                 .body("""
                         {
                           "pecaUuids": ["%s", "%s", "%s", "%s"]
@@ -43,20 +42,20 @@ class PecaBatchResourceTest extends AbstractResourceTest {
 
     @Test
     void deveValidarLoteVazioEAcimaDeCem() {
-        given().contentType("application/json").body("{\"pecaUuids\":[]}")
+        comPerfil("service:supplies-purchase").contentType("application/json").body("{\"pecaUuids\":[]}")
                 .when().post(BATCH).then().statusCode(400);
-        given().contentType("application/json").body("{\"pecaUuids\":[null]}")
+        comPerfil("service:supplies-purchase").contentType("application/json").body("{\"pecaUuids\":[null]}")
                 .when().post(BATCH).then().statusCode(400);
 
         String uuids = IntStream.range(0, 101)
                 .mapToObj(index -> "\"00000000-0000-0000-0000-" + String.format("%012d", index) + "\"")
                 .collect(Collectors.joining(","));
-        given().contentType("application/json").body("{\"pecaUuids\":[" + uuids + "]}")
+        comPerfil("service:supplies-purchase").contentType("application/json").body("{\"pecaUuids\":[" + uuids + "]}")
                 .when().post(BATCH).then().statusCode(400);
     }
 
     private static String criarPeca(String codigo, String descricao, String valor) {
-        return given().contentType("application/json")
+        return autenticado().contentType("application/json")
                 .body("""
                         {
                           "codigo": "%s",

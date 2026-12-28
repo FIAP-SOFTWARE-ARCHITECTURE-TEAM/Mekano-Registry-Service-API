@@ -13,7 +13,7 @@ Este resource é a **única porta de entrada HTTP para o cadastro de clientes**.
 
 > **Esse resource existe pois** o RF01 do monólito (`Gerenciar Clientes`: cadastro, edição, consulta e exclusão, com CPF único e formato validado) precisou ser desacoplado do fluxo de OS. No `Mekano-API`, `ClienteService` ainda publica `ClienteCriadoEvent`; o Registry não publica esse evento — aqui o cliente é apenas dado mestre consultável. O EventStorming do monólito registra o passo “Cliente Identificado” logo após a OS ser criada: é esse dado que este resource disponibiliza.
 
-> **Autenticação:** `@RolesAllowed({"admin", "atendente"})` (escrita/leitura) e `@RolesAllowed("admin")` (desativação/reativação) estão **comentados com `TODO`** em todos os métodos. Hoje a API está aberta.
+> **Autenticação (RN-046-4):** `@RolesAllowed` em todos os métodos. Perfis do JWT (claim `groups`); o `administrador` e listado explicitamente em cada operação (herda recepcionista, mecânico e almoxarife, RN-046). Sem token ou com token inválido: `401` (`application/problem+json`, ERR-070); perfil sem permissão: `403`. Matriz completa em `specs/SECURITY.md` §2.2. Escrita (`POST`, `PUT`): `recepcionista`, `administrador`. Leitura (`GET` lista e por UUID): `recepcionista`, `administrador` e os serviços `service:os` e `service:billing` (o Billing consulta `GET /clientes/{uuid}` para obter o telefone do aviso). `DELETE` e `PATCH .../reativar`: `administrador`. `PATCH .../documento`: só `administrador` (verificação em `Perfis.exigir`, para devolver o erro específico ERR-074).
 
 ---
 
@@ -27,6 +27,7 @@ Este resource é a **única porta de entrada HTTP para o cadastro de clientes**.
 | `PUT` | `/api/v4/clientes/{uuid}` | `200` | `400`, `404` | Atualiza nome, e-mail, telefone e endereço |
 | `DELETE` | `/api/v4/clientes/{uuid}` | `204` | `404` | Soft delete: `isActive=false` + `deletedAt` |
 | `PATCH` | `/api/v4/clientes/{uuid}/reativar` | `204` | `404`, `409` | Volta `isActive=true` e limpa `deletedAt` |
+| `PATCH` | `/api/v4/clientes/{uuid}/documento` | `200` | `400`, `401`, `403`, `404`, `409` | Correção administrativa do CPF (RN-034, RN-058); só `administrador`; grava auditoria |
 
 Paginação: `page` default `0` (negativo vira `0`), `size` default `20`, **máximo `100`** (acima disso é limitado, não erro; `size <= 0` cai para `20`).
 
@@ -47,7 +48,7 @@ Filtros e ordenação:
 | `nome` | `String` | `@NotBlank`, `@Size(max=255)` | Obrigatório |
 | `cpf` | `String` | `@NotBlank`, `@Pattern(\d{11})` | 11 dígitos; única regra de unicidade entre clientes ativos |
 | `email` | `String` | `@NotBlank`, `@Email`, `@Size(max=255)` | Obrigatório |
-| `telefone` | `String` | `@Size(max=20)` | Opcional |
+| `telefone` | `String` | `@NotBlank`, `@Pattern(\d{10,11})` | Obrigatório (RN-061): DDD + número, sem máscara nem DDI; DDD válido |
 | `endereco` | `EnderecoRequest` | `@NotNull`, `@Valid` | Objeto obrigatório |
 
 `EnderecoRequest`: `logradouro`, `cidade`, `uf` (2 letras) e `cep` (`ddddd-ddd` ou 8 dígitos) são obrigatórios; `numero`, `complemento` e `bairro` são opcionais.
@@ -70,6 +71,14 @@ Filtros e ordenação:
 ```
 
 `ClienteDtoMapper.toCommand()` produz `CreateClienteCommand`; `ClienteService.execute()` valida `existsByCpf()` antes de `Cliente.create()`.
+
+### `CorrigirDocumentoRequest` (`PATCH /clientes/{uuid}/documento`)
+
+| Campo | Tipo | Validação | Observação |
+|---|---|---|---|
+| `valorNovo` | `String` | CPF válido (dígitos verificadores), 11 dígitos | Substitui o CPF; `400` (ERR-006) se inválido ou vazio |
+
+Regras: só `administrador` (`403` caso contrário, ERR-074); `404` se o cliente não existe; `409` (ERR-050) se o CPF já pertence a outro cliente **ativo**. Cada correção grava em `clientes_correcoes_documento` o valor anterior, o novo, o `sub` do administrador (claim do JWT) e a data (V10). Fora do `PATCH`, o CPF continua imutável (`PUT` não o altera).
 
 ### `UpdateClienteRequest`
 
@@ -212,7 +221,7 @@ GET  /api/v4/clientes/{uuid}                      → OS/orçamento consome
 | `ClienteService` publica `ClienteCriadoEvent` via `EventPublisher` | Registry **não** publica eventos; é catálogo consultável |
 | `Cliente` com `Cpf`, `Email`, `Telefone`, `Endereco` como VOs | Mesmos VOs em `registry-domain` |
 | EventStorming: “Cliente Identificado” | `GET /clientes/{uuid}` para a futura OS |
-| Roles `admin`/`atendente` | `@RolesAllowed` comentado com `TODO` |
+| Roles `admin`/`atendente` | Perfis da spec: `recepcionista`, `administrador`, `service:os`, `service:billing` (`@RolesAllowed`) |
 
 Os DTOs e eventos acima **não existem literalmente com estes nomes no monólito**; as RFs e os eventos de domínio são apenas a fonte da justificativa compartilhada.
 

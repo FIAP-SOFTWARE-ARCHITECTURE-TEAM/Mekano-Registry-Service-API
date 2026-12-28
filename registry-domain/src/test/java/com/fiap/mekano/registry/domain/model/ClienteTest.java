@@ -16,7 +16,7 @@ class ClienteTest {
                 "  Maria Silva  ",
                 CPF_VALIDO,
                 " Maria@Example.com ",
-                "(11) 99999-9999",
+                "11999999999",
                 "Rua A",
                 "10",
                 null,
@@ -97,12 +97,76 @@ class ClienteTest {
     }
 
     @Test
-    void deveCriarClienteSemTelefone() {
-        Cliente cliente = Cliente.create(
+    void deveRejeitarCadastroSemTelefone() {
+        // RN-061: telefone obrigatorio (ERR-017)
+        assertThatThrownBy(() -> Cliente.create(
                 "Maria", CPF_VALIDO, "maria@example.com", "   ",
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000"))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(400));
+        assertThatThrownBy(() -> Cliente.create(
+                "Maria", CPF_VALIDO, "maria@example.com", null,
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000"))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(400));
+    }
+
+    @Test
+    void deveRejeitarTelefoneComMascaraOuDdiNoCadastro() {
+        assertThatThrownBy(() -> Cliente.create(
+                "Maria", CPF_VALIDO, "maria@example.com", "(11) 98765-4321",
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000"))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> Cliente.create(
+                "Maria", CPF_VALIDO, "maria@example.com", "5511987654321",
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000"))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void deveRejeitarRemoverTelefoneNaEdicao() {
+        Cliente cliente = Cliente.create(
+                "Maria", CPF_VALIDO, "maria@example.com", "11999999999",
                 "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000");
 
+        assertThatThrownBy(() -> cliente.atualizar(
+                "Maria", "maria@example.com", null, "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000"))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(400));
+        assertThat(cliente.getTelefone().getValue()).isEqualTo("11999999999");
+    }
+
+    @Test
+    void reconstituteToleraTelefoneAusenteDeRegistroLegado() {
+        Cliente cliente = Cliente.reconstitute(
+                java.util.UUID.randomUUID(), "Maria", CPF_VALIDO, "maria@example.com", null,
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000",
+                java.time.LocalDateTime.now(), Boolean.TRUE);
+
         assertThat(cliente.getTelefone()).isNull();
+    }
+
+    @Test
+    void corrigirCpfTrocaOCpfComValidacaoDosDigitos() {
+        Cliente cliente = Cliente.create(
+                "Maria", CPF_VALIDO, "maria@example.com", "11999999999",
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000");
+
+        cliente.corrigirCpf("11144477735");
+        assertThat(cliente.getCpf().getValue()).isEqualTo("11144477735");
+
+        assertThatThrownBy(() -> cliente.corrigirCpf("12345678900"))
+                .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getStatus()).isEqualTo(400));
+        assertThat(cliente.getCpf().getValue()).isEqualTo("11144477735");
+    }
+
+    @Test
+    void atualizarNaoAlteraOCpf() {
+        Cliente cliente = Cliente.create(
+                "Maria", CPF_VALIDO, "maria@example.com", "11999999999",
+                "Rua A", "10", null, "Centro", "Sao Paulo", "SP", "01001000");
+        cliente.atualizar("Maria", "maria@example.com", "1133334444", "Rua A", null, null, null, "Sao Paulo", "SP", "01001000");
+
+        assertThat(cliente.getCpf().getValue()).isEqualTo(CPF_VALIDO);
+        assertThat(cliente.getEndereco().getNumero()).isNull();
+        assertThat(cliente.getEndereco().getBairro()).isNull();
     }
 
     @Test

@@ -118,6 +118,22 @@ class VeiculoRepositoryImplTest {
                 .isEqualTo(true);
     }
 
+
+    @Test
+    void deveInativarEmCascataSoOsVeiculosAtivosDoCliente() {
+        UUID maria = cliente("Maria", CPF).getId();
+        UUID joao = cliente("Joao", CPF_OUTRO).getId();
+        Veiculo gol = veiculoRepository.create(Veiculo.create(maria, "ABC1D23", "VW", "Gol", 2020));
+        Veiculo polo = veiculoRepository.create(Veiculo.create(maria, "DEF4G56", "VW", "Polo", 2021));
+        Veiculo doJoao = veiculoRepository.create(Veiculo.create(joao, "HIJ7K89", "Fiat", "Uno", 2019));
+
+        veiculoRepository.markAllAsDeletedByCliente(maria);
+
+        assertThat(veiculoRepository.findById(gol.getId())).get().extracting(Veiculo::getIsActive).isEqualTo(false);
+        assertThat(veiculoRepository.findById(polo.getId())).get().extracting(Veiculo::getIsActive).isEqualTo(false);
+        assertThat(veiculoRepository.findById(doJoao.getId())).get().extracting(Veiculo::getIsActive).isEqualTo(true);
+    }
+
     private Cliente cliente(String nome, String cpf) {
         return clienteRepository.create(Cliente.create(
                 nome, cpf, "cliente@example.com", "11999999999",

@@ -3,7 +3,6 @@ package com.fiap.mekano.registry.rest.api;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -18,7 +17,7 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveCriarEBuscarCliente() {
-        String uuid = given()
+        String uuid = autenticado()
                 .contentType("application/json")
                 .body(clienteJson("Maria Silva", CPF_MARIA))
                 .when().post(BASE)
@@ -36,7 +35,7 @@ class ClienteResourceTest extends AbstractResourceTest {
                 .body("createdAt", notNullValue())
                 .extract().path("uuid");
 
-        given()
+        autenticado()
                 .when().get(BASE + "/" + uuid)
                 .then()
                 .statusCode(200)
@@ -46,7 +45,7 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveRejeitarCpfInvalido() {
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body(clienteJson("Maria Silva", "12345678900"))
                 .when().post(BASE)
@@ -60,10 +59,10 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveRejeitarCpfDuplicado() {
-        given().contentType("application/json").body(clienteJson("Maria", CPF_MARIA))
+        autenticado().contentType("application/json").body(clienteJson("Maria", CPF_MARIA))
                 .when().post(BASE).then().statusCode(201);
 
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body(clienteJson("Outra Maria", CPF_MARIA))
                 .when().post(BASE)
@@ -75,7 +74,7 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveRejeitarPayloadInvalido() {
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body("""
                         {
@@ -99,12 +98,12 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveListarComFiltrosEPaginacao() {
-        given().contentType("application/json").body(clienteJson("Maria Silva", CPF_MARIA))
+        autenticado().contentType("application/json").body(clienteJson("Maria Silva", CPF_MARIA))
                 .when().post(BASE).then().statusCode(201);
-        given().contentType("application/json").body(clienteJson("Joao Souza", CPF_JOAO))
+        autenticado().contentType("application/json").body(clienteJson("Joao Souza", CPF_JOAO))
                 .when().post(BASE).then().statusCode(201);
 
-        given()
+        autenticado()
                 .queryParam("page", 0)
                 .queryParam("size", 20)
                 .queryParam("nome", "maria")
@@ -119,7 +118,7 @@ class ClienteResourceTest extends AbstractResourceTest {
                 .body("totalElements", is(1))
                 .body("totalPages", is(1));
 
-        given()
+        autenticado()
                 .queryParam("size", 1000)
                 .when().get(BASE)
                 .then()
@@ -130,10 +129,10 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveAtualizarClienteSemAlterarCpf() {
-        String uuid = given().contentType("application/json").body(clienteJson("Maria Silva", CPF_MARIA))
+        String uuid = autenticado().contentType("application/json").body(clienteJson("Maria Silva", CPF_MARIA))
                 .when().post(BASE).then().statusCode(201).extract().path("uuid");
 
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body("""
                         {
@@ -162,30 +161,30 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveDesativarEReativarCliente() {
-        String uuid = given().contentType("application/json").body(clienteJson("Maria", CPF_MARIA))
+        String uuid = autenticado().contentType("application/json").body(clienteJson("Maria", CPF_MARIA))
                 .when().post(BASE).then().statusCode(201).extract().path("uuid");
 
-        given().when().delete(BASE + "/" + uuid).then().statusCode(204);
+        autenticado().when().delete(BASE + "/" + uuid).then().statusCode(204);
 
-        given().when().get(BASE + "/" + uuid)
+        autenticado().when().get(BASE + "/" + uuid)
                 .then().statusCode(200).body("isActive", is(false));
 
-        given().when().patch(BASE + "/" + uuid + "/reativar").then().statusCode(204);
+        autenticado().when().patch(BASE + "/" + uuid + "/reativar").then().statusCode(204);
 
-        given().when().get(BASE + "/" + uuid)
+        autenticado().when().get(BASE + "/" + uuid)
                 .then().statusCode(200).body("isActive", is(true));
     }
 
     @Test
     void naoDeveReativarClienteQuandoCpfFoiReutilizado() {
-        String uuidAntigo = given().contentType("application/json").body(clienteJson("Maria Antiga", CPF_MARIA))
+        String uuidAntigo = autenticado().contentType("application/json").body(clienteJson("Maria Antiga", CPF_MARIA))
                 .when().post(BASE).then().statusCode(201).extract().path("uuid");
-        given().when().delete(BASE + "/" + uuidAntigo).then().statusCode(204);
+        autenticado().when().delete(BASE + "/" + uuidAntigo).then().statusCode(204);
 
-        given().contentType("application/json").body(clienteJson("Maria Nova", CPF_MARIA))
+        autenticado().contentType("application/json").body(clienteJson("Maria Nova", CPF_MARIA))
                 .when().post(BASE).then().statusCode(201);
 
-        given().when().patch(BASE + "/" + uuidAntigo + "/reativar")
+        autenticado().when().patch(BASE + "/" + uuidAntigo + "/reativar")
                 .then()
                 .statusCode(409)
                 .contentType(containsString("application/problem+json"))
@@ -194,7 +193,7 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveRetornar404ParaClienteInexistente() {
-        given().when().get(BASE + "/00000000-0000-0000-0000-000000000000")
+        autenticado().when().get(BASE + "/00000000-0000-0000-0000-000000000000")
                 .then()
                 .statusCode(404)
                 .contentType(containsString("application/problem+json"))
@@ -203,12 +202,13 @@ class ClienteResourceTest extends AbstractResourceTest {
 
     @Test
     void deveRetornar404AoAtualizarClienteInexistente() {
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body("""
                         {
                           "nome": "Maria",
                           "email": "maria@example.com",
+                          "telefone": "11999999999",
                           "endereco": {
                             "logradouro": "Rua A",
                             "cidade": "Sao Paulo",

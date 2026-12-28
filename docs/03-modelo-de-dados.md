@@ -41,7 +41,7 @@
 | `nome` | `VARCHAR(255)` | NOT NULL |
 | `cpf` | `VARCHAR(11)` | NOT NULL, somente dígitos |
 | `email` | `VARCHAR(255)` | NOT NULL |
-| `telefone` | `VARCHAR(20)` | NULL |
+| `telefone` | `VARCHAR(11)` | NOT NULL, CHECK `^[0-9]{10,11}$` (V6) |
 | `endereco_logradouro` | `VARCHAR(255)` | NULL |
 | `endereco_numero` | `VARCHAR(20)` | NULL |
 | `endereco_complemento` | `VARCHAR(100)` | NULL |

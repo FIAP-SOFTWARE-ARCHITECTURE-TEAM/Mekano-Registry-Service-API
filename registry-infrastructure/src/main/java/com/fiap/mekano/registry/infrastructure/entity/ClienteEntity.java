@@ -28,7 +28,7 @@ public class ClienteEntity extends BaseEntity {
     @Column(name = "email", nullable = false, length = 255)
     private String email;
 
-    @Column(name = "telefone", length = 20)
+    @Column(name = "telefone", nullable = false, length = 11)
     private String telefone;
 
     @Column(name = "endereco_logradouro", length = 255)
@@ -51,4 +51,8 @@ public class ClienteEntity extends BaseEntity {
 
     @Column(name = "endereco_cep", length = 8)
     private String enderecoCep;
+
+    /** So leitura: o banco grava o padrao 'cliente' (V7) e nenhuma API altera (RN-062). */
+    @Column(name = "perfis", insertable = false, updatable = false, length = 30)
+    private String perfis;
 }

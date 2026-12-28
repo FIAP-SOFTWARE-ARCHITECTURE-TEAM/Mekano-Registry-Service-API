@@ -101,6 +101,14 @@ public class VeiculoService implements VeiculoServicePort {
         Veiculo veiculo = veiculoRepository.findById(id)
                 .orElseThrow(() -> new AppException(404, Messages.get("veiculo.not.found", id)));
 
+        // RN-032: reativar veiculo exige cliente ativo.
+        boolean clienteAtivo = clienteRepository.findById(veiculo.getClienteUuid())
+                .map(c -> Boolean.TRUE.equals(c.getIsActive()))
+                .orElse(false);
+        if (!clienteAtivo) {
+            throw new AppException(409, Messages.get("cliente.inactive", veiculo.getClienteUuid()));
+        }
+
         if (Boolean.FALSE.equals(veiculo.getIsActive())
                 && veiculoRepository.existsByPlaca(veiculo.getPlaca().getValue())) {
             throw new AppException(409, Messages.get("veiculo.placa.already.exists", veiculo.getPlaca().getValue()));

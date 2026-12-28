@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.fiap</groupId>
+        <artifactId>mekano-registry</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>registry-coverage</artifactId>
+    <packaging>pom</packaging>
+    <name>Mekano Registry - gate de cobertura (RN-052)</name>
+    <description>
+        Sem codigo proprio. Junta as classes dos 4 modulos e os dados de execucao de todos os testes
+        (unitarios e @QuarkusTest) para aplicar o gate de 80% sobre o SERVICO inteiro: o goal
+        jacoco:check so avalia as classes do proprio modulo, e o servico e testado de forma cruzada
+        (os @QuarkusTest do registry-rest cobrem domain, application e infrastructure).
+    </description>
+
+    <properties>
+        <resources.plugin.version>3.3.1</resources.plugin.version>
+        <!-- RN-052: cobertura minima do servico. -->
+        <coverage.minimum>0.80</coverage.minimum>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.fiap</groupId>
+            <artifactId>registry-domain</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fiap</groupId>
+            <artifactId>registry-application</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fiap</groupId>
+            <artifactId>registry-infrastructure</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.fiap</groupId>
+            <artifactId>registry-rest</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>${resources.plugin.version}</version>
+                <executions>
+                    <!-- Junta as classes compiladas dos 4 modulos (pelos diretorios, sem depender de jar). -->
+                    <execution>
+                        <id>copiar-classes-do-servico</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/classes</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/../registry-domain/target/classes</directory>
+                                    <includes><include>com/fiap/**</include></includes>
+                                </resource>
+                                <resource>
+                                    <directory>${project.basedir}/../registry-application/target/classes</directory>
+                                    <includes><include>com/fiap/**</include></includes>
+                                </resource>
+                                <resource>
+                                    <directory>${project.basedir}/../registry-infrastructure/target/classes</directory>
+                                    <includes><include>com/fiap/**</include></includes>
+                                </resource>
+                                <resource>
+                                    <directory>${project.basedir}/../registry-rest/target/classes</directory>
+                                    <includes><include>com/fiap/**</include></includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <!-- Este modulo nao executa testes: nada de agente aqui. -->
+                    <execution>
+                        <id>jacoco-prepare-agent</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
+                        <id>jacoco-report</id>
+                        <phase>none</phase>
+                    </execution>
+                    <execution>
+                        <id>merge-execucoes</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>merge</goal>
+                        </goals>
+                        <configuration>
+                            <fileSets>
+                                <fileSet>
+                                    <directory>${project.basedir}/..</directory>
+                                    <includes>
+                                        <include>registry-domain/target/jacoco*.exec</include>
+                                        <include>registry-application/target/jacoco*.exec</include>
+                                        <include>registry-infrastructure/target/jacoco*.exec</include>
+                                        <include>registry-rest/target/jacoco*.exec</include>
+                                    </includes>
+                                </fileSet>
+                            </fileSets>
+                            <destFile>${project.build.directory}/jacoco-servico.exec</destFile>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>jacoco-report-servico</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco-servico.exec</dataFile>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>jacoco-gate-80</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${project.build.directory}/jacoco-servico.exec</dataFile>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>INSTRUCTION</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.minimum}</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${coverage.minimum}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,22 @@
+# As rotas /internal não passam pelo ingress (que um gateway público pode vir a usar).
+# Nenhuma origem é 127.0.0.1 vista do controller, então o nginx responde 403. A regex é mais
+# longa que a do ingress.yaml e por isso tem precedência.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mekano-registry-service-internal-block
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/whitelist-source-range: "127.0.0.1/32"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /api/registry/internal
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: mekano-registry-service
+                port:
+                  number: 80

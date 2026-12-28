@@ -13,7 +13,7 @@ Mantém os veículos vinculados a um cliente ativo. É a base para identificar *
 
 > **Esse resource existe pois** o RF02 do monólito (`Gerenciar Veículos`: placa única, formato validado e cliente vinculado) e o RF04 (`Criar OS` identificando cliente + veículo pela placa) dependem de um cadastro confiável. No `Mekano-API`, `VeiculoService` publica `VeiculoCriadoEvent`; no EventStorming, o passo é “Veículo Identificado”. O Registry não publica eventos — ele apenas expõe o dado para consulta.
 
-> **Autenticação:** `@RolesAllowed({"admin", "atendente"})` nas operações de leitura/escrita e `@RolesAllowed("admin")` em `DELETE`/`PATCH`, todos **comentados com `TODO`**.
+> **Autenticação (RN-046-4):** `@RolesAllowed` em todos os métodos. Perfis do JWT (claim `groups`); o `administrador` e listado explicitamente em cada operação (herda recepcionista, mecânico e almoxarife, RN-046). Sem token ou com token inválido: `401` (`application/problem+json`, ERR-070); perfil sem permissão: `403`. Matriz completa em `specs/SECURITY.md` §2.2. Escrita (`POST`, `PUT`): `recepcionista`, `administrador`. Leitura (`GET`): `recepcionista`, `administrador`, `service:os`, `service:billing`. `DELETE` e `PATCH .../reativar`: `administrador`.
 
 ---
 
@@ -187,7 +187,7 @@ GET /api/v4/veiculos?placa=ABC1D23    → OS identifica o veículo
 | RF04: abrir OS identificando veículo pela placa | `GET /veiculos?placa=…&isActive=true` |
 | `VeiculoService` publica `VeiculoCriadoEvent` | Registry não publica eventos |
 | EventStorming “Veículo Identificado” | Consulta ao cadastro de veículos |
-| Roles `admin`/`atendente` | `@RolesAllowed` comentado com `TODO` |
+| Roles `admin`/`atendente` | Perfis da spec (`recepcionista`, `administrador`, serviços) via `@RolesAllowed` |
 
 Os nomes de DTOs/eventos acima **não existem literalmente no monólito**; RFs e eventos apenas justificam o contrato.
 

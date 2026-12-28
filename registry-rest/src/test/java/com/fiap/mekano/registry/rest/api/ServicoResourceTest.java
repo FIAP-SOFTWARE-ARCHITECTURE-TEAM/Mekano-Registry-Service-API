@@ -3,7 +3,6 @@ package com.fiap.mekano.registry.rest.api;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -16,7 +15,7 @@ class ServicoResourceTest extends AbstractResourceTest {
 
     @Test
     void deveCriarAtualizarListarEDesativarServico() {
-        String uuid = given().contentType("application/json").body(servicoJson("Troca de oleo", "150.00"))
+        String uuid = autenticado().contentType("application/json").body(servicoJson("Troca de oleo", "150.00"))
                 .when().post(BASE).then().statusCode(201)
                 .header("Location", containsString(BASE + "/"))
                 .body("uuid", notNullValue())
@@ -24,7 +23,7 @@ class ServicoResourceTest extends AbstractResourceTest {
                 .body("isActive", is(true))
                 .extract().path("uuid");
 
-        given().contentType("application/json")
+        autenticado().contentType("application/json")
                 .body("""
                         {
                           "nome": "Alinhamento",
@@ -36,26 +35,26 @@ class ServicoResourceTest extends AbstractResourceTest {
                 .body("nome", is("Alinhamento"))
                 .body("descricao", is((Object) null));
 
-        given().queryParam("nome", "alinha").queryParam("isActive", true)
+        autenticado().queryParam("nome", "alinha").queryParam("isActive", true)
                 .when().get(BASE).then().statusCode(200)
                 .body("content", hasSize(1))
                 .body("content[0].uuid", is(uuid));
 
-        given().when().delete(BASE + "/" + uuid).then().statusCode(204);
-        given().when().get(BASE + "/" + uuid).then().statusCode(200).body("isActive", is(false));
+        autenticado().when().delete(BASE + "/" + uuid).then().statusCode(204);
+        autenticado().when().get(BASE + "/" + uuid).then().statusCode(200).body("isActive", is(false));
     }
 
     @Test
     void deveImpedirNomeDuplicadoEReativacaoEmConflito() {
-        String uuid = given().contentType("application/json").body(servicoJson("Troca de oleo", "150.00"))
+        String uuid = autenticado().contentType("application/json").body(servicoJson("Troca de oleo", "150.00"))
                 .when().post(BASE).then().statusCode(201).extract().path("uuid");
-        given().contentType("application/json").body(servicoJson("Troca de oleo", "170.00"))
+        autenticado().contentType("application/json").body(servicoJson("Troca de oleo", "170.00"))
                 .when().post(BASE).then().statusCode(409);
 
-        given().when().delete(BASE + "/" + uuid).then().statusCode(204);
-        given().contentType("application/json").body(servicoJson("Troca de oleo", "170.00"))
+        autenticado().when().delete(BASE + "/" + uuid).then().statusCode(204);
+        autenticado().contentType("application/json").body(servicoJson("Troca de oleo", "170.00"))
                 .when().post(BASE).then().statusCode(201);
-        given().when().patch(BASE + "/" + uuid + "/reativar")
+        autenticado().when().patch(BASE + "/" + uuid + "/reativar")
                 .then().statusCode(409).body("status", is(409));
     }
 

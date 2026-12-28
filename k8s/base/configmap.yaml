@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mekano-registry-service-config
+data:
+  # Nomes lidos por registry-rest/src/main/resources/application.properties.
+  # Banco e REGISTRY_JWT_PUBLIC_KEY vêm do Secret mekano-registry-service-secret.
+  # O Registry não usa filas. Chama a OS antes de excluir cliente ou peça (RN-031).
+  QUARKUS_PROFILE: "prod"
+
+  # OS (URL com /api/v1) e login de serviço (RN-046); REGISTRY_SERVICE_SECRET vem do Secret
+  OS_API_URL: "REPLACE_WITH_OS_API_URL"
+  AUTH_API_URL: "REPLACE_WITH_AUTH_API_URL"
+  REGISTRY_SERVICE_ID: "registry"
+
+  # Traces para o Tempo do namespace observability (RN-056); OTEL_SDK_DISABLED="true" desliga
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://tempo.observability.svc.cluster.local:4317"

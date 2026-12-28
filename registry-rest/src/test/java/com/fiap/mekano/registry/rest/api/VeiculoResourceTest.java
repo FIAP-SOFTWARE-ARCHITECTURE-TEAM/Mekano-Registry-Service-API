@@ -3,7 +3,6 @@ package com.fiap.mekano.registry.rest.api;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -21,7 +20,7 @@ class VeiculoResourceTest extends AbstractResourceTest {
     void deveCriarEBuscarVeiculo() {
         String clienteUuid = criarCliente("Maria", CPF_MARIA);
 
-        String uuid = given()
+        String uuid = autenticado()
                 .contentType("application/json")
                 .body(veiculoJson(clienteUuid, "abc1d23"))
                 .when().post(BASE)
@@ -37,7 +36,7 @@ class VeiculoResourceTest extends AbstractResourceTest {
                 .body("isActive", is(true))
                 .extract().path("uuid");
 
-        given().when().get(BASE + "/" + uuid)
+        autenticado().when().get(BASE + "/" + uuid)
                 .then().statusCode(200)
                 .body("uuid", is(uuid))
                 .body("placa", is("ABC1D23"));
@@ -47,10 +46,10 @@ class VeiculoResourceTest extends AbstractResourceTest {
     void deveRejeitarPlacaDuplicada() {
         String clienteUuid = criarCliente("Maria", CPF_MARIA);
 
-        given().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
+        autenticado().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
                 .when().post(BASE).then().statusCode(201);
 
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body(veiculoJson(clienteUuid, "ABC-1D23"))
                 .when().post(BASE)
@@ -62,7 +61,7 @@ class VeiculoResourceTest extends AbstractResourceTest {
 
     @Test
     void deveRetornar404QuandoClienteNaoExiste() {
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body(veiculoJson("00000000-0000-0000-0000-000000000000", "ABC1D23"))
                 .when().post(BASE)
@@ -75,9 +74,9 @@ class VeiculoResourceTest extends AbstractResourceTest {
     @Test
     void deveRetornar409QuandoClienteInativo() {
         String clienteUuid = criarCliente("Maria", CPF_MARIA);
-        given().when().delete(CLIENTES + "/" + clienteUuid).then().statusCode(204);
+        autenticado().when().delete(CLIENTES + "/" + clienteUuid).then().statusCode(204);
 
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body(veiculoJson(clienteUuid, "ABC1D23"))
                 .when().post(BASE)
@@ -91,7 +90,7 @@ class VeiculoResourceTest extends AbstractResourceTest {
     void deveRejeitarPlacaInvalida() {
         String clienteUuid = criarCliente("Maria", CPF_MARIA);
 
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body(veiculoJson(clienteUuid, "AB12345"))
                 .when().post(BASE)
@@ -106,14 +105,14 @@ class VeiculoResourceTest extends AbstractResourceTest {
         String mariaUuid = criarCliente("Maria", CPF_MARIA);
         String joaoUuid = criarCliente("Joao", CPF_JOAO);
 
-        given().contentType("application/json").body(veiculoJson(mariaUuid, "ABC1D23"))
+        autenticado().contentType("application/json").body(veiculoJson(mariaUuid, "ABC1D23"))
                 .when().post(BASE).then().statusCode(201);
-        given().contentType("application/json").body(veiculoJson(mariaUuid, "XYZ9876"))
+        autenticado().contentType("application/json").body(veiculoJson(mariaUuid, "XYZ9876"))
                 .when().post(BASE).then().statusCode(201);
-        given().contentType("application/json").body(veiculoJson(joaoUuid, "DEF5678"))
+        autenticado().contentType("application/json").body(veiculoJson(joaoUuid, "DEF5678"))
                 .when().post(BASE).then().statusCode(201);
 
-        given()
+        autenticado()
                 .queryParam("clienteUuid", mariaUuid)
                 .queryParam("isActive", true)
                 .when().get(BASE)
@@ -122,7 +121,7 @@ class VeiculoResourceTest extends AbstractResourceTest {
                 .body("content", hasSize(2))
                 .body("totalElements", is(2));
 
-        given()
+        autenticado()
                 .queryParam("placa", "abc")
                 .when().get(BASE)
                 .then()
@@ -135,10 +134,10 @@ class VeiculoResourceTest extends AbstractResourceTest {
     @Test
     void deveAtualizarVeiculoSemAlterarPlaca() {
         String clienteUuid = criarCliente("Maria", CPF_MARIA);
-        String uuid = given().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
+        String uuid = autenticado().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
                 .when().post(BASE).then().statusCode(201).extract().path("uuid");
 
-        given()
+        autenticado()
                 .contentType("application/json")
                 .body("""
                         {
@@ -160,31 +159,31 @@ class VeiculoResourceTest extends AbstractResourceTest {
     @Test
     void deveDesativarEReativarVeiculo() {
         String clienteUuid = criarCliente("Maria", CPF_MARIA);
-        String uuid = given().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
+        String uuid = autenticado().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
                 .when().post(BASE).then().statusCode(201).extract().path("uuid");
 
-        given().when().delete(BASE + "/" + uuid).then().statusCode(204);
+        autenticado().when().delete(BASE + "/" + uuid).then().statusCode(204);
 
-        given().when().get(BASE + "/" + uuid)
+        autenticado().when().get(BASE + "/" + uuid)
                 .then().statusCode(200).body("isActive", is(false));
 
-        given().when().patch(BASE + "/" + uuid + "/reativar").then().statusCode(204);
+        autenticado().when().patch(BASE + "/" + uuid + "/reativar").then().statusCode(204);
 
-        given().when().get(BASE + "/" + uuid)
+        autenticado().when().get(BASE + "/" + uuid)
                 .then().statusCode(200).body("isActive", is(true));
     }
 
     @Test
     void naoDeveReativarVeiculoQuandoPlacaFoiReutilizada() {
         String clienteUuid = criarCliente("Maria", CPF_MARIA);
-        String uuidAntigo = given().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
+        String uuidAntigo = autenticado().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
                 .when().post(BASE).then().statusCode(201).extract().path("uuid");
-        given().when().delete(BASE + "/" + uuidAntigo).then().statusCode(204);
+        autenticado().when().delete(BASE + "/" + uuidAntigo).then().statusCode(204);
 
-        given().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
+        autenticado().contentType("application/json").body(veiculoJson(clienteUuid, "ABC1D23"))
                 .when().post(BASE).then().statusCode(201);
 
-        given().when().patch(BASE + "/" + uuidAntigo + "/reativar")
+        autenticado().when().patch(BASE + "/" + uuidAntigo + "/reativar")
                 .then()
                 .statusCode(409)
                 .contentType(containsString("application/problem+json"))
@@ -193,7 +192,7 @@ class VeiculoResourceTest extends AbstractResourceTest {
 
     @Test
     void deveRetornar404ParaVeiculoInexistente() {
-        given().when().get(BASE + "/00000000-0000-0000-0000-000000000000")
+        autenticado().when().get(BASE + "/00000000-0000-0000-0000-000000000000")
                 .then()
                 .statusCode(404)
                 .contentType(containsString("application/problem+json"))
@@ -201,7 +200,7 @@ class VeiculoResourceTest extends AbstractResourceTest {
     }
 
     private String criarCliente(String nome, String cpf) {
-        return given()
+        return autenticado()
                 .contentType("application/json")
                 .body("""
                         {

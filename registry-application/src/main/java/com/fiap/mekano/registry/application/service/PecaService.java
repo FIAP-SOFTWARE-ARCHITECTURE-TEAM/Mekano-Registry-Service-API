@@ -6,6 +6,7 @@ import com.fiap.mekano.registry.domain.model.Peca;
 import com.fiap.mekano.registry.domain.port.in.CreatePecaCommand;
 import com.fiap.mekano.registry.domain.port.in.PecaServicePort;
 import com.fiap.mekano.registry.domain.port.in.UpdatePecaCommand;
+import com.fiap.mekano.registry.domain.port.out.OrdemServicoQueryPort;
 import com.fiap.mekano.registry.domain.port.out.PecaRepositoryPort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -19,7 +20,10 @@ public class PecaService implements PecaServicePort {
 
     private final PecaRepositoryPort repository;
 
-    public PecaService(PecaRepositoryPort repository) {
+    private final OrdemServicoQueryPort ordemServicoQuery;
+
+    public PecaService(PecaRepositoryPort repository, OrdemServicoQueryPort ordemServicoQuery) {
+        this.ordemServicoQuery = ordemServicoQuery;
         this.repository = repository;
     }
 
@@ -76,6 +80,10 @@ public class PecaService implements PecaServicePort {
     @Override
     @Transactional
     public void delete(UUID id) {
+        // RN-031: consulta antes de qualquer acesso ao banco, para nao segurar conexao durante a chamada.
+        if (ordemServicoQuery.existeNaoEncerradaComPeca(id)) {
+            throw new AppException(409, Messages.get("peca.delete.os.nao.encerrada", id));
+        }
         repository.markAsDeleted(id);
     }
 

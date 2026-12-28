@@ -11,6 +11,7 @@ import com.fiap.mekano.registry.rest.dto.VeiculoResponse;
 import com.fiap.mekano.registry.rest.exception.ProblemDetail;
 import com.fiap.mekano.registry.rest.mapper.VeiculoDtoMapper;
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -56,8 +57,7 @@ public class VeiculoResource {
         this.veiculoDtoMapper = veiculoDtoMapper;
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed({"admin", "atendente"})
+    @RolesAllowed({"recepcionista", "administrador"})
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Cadastrar veiculo", description = "Cadastra um veiculo vinculado a um cliente existente e ativo.")
@@ -81,8 +81,7 @@ public class VeiculoResource {
         return Response.created(location).entity(response).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed({"admin", "atendente"})
+    @RolesAllowed({"recepcionista", "administrador", "service:os", "service:billing"})
     @GET
     @Operation(summary = "Listar veiculos", description = "Lista veiculos com paginacao e filtros por cliente, placa e status.")
     @APIResponse(responseCode = "200", description = "Lista paginada de veiculos",
@@ -116,8 +115,7 @@ public class VeiculoResource {
         return Response.ok(response).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed({"admin", "atendente"})
+    @RolesAllowed({"recepcionista", "administrador", "service:os", "service:billing"})
     @GET
     @Path("/{uuid}")
     @Operation(summary = "Buscar veiculo por UUID", description = "Retorna os dados de um veiculo especifico.")
@@ -130,8 +128,7 @@ public class VeiculoResource {
         return Response.ok(veiculoDtoMapper.toResponse(veiculo)).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed({"admin", "atendente"})
+    @RolesAllowed({"recepcionista", "administrador"})
     @PUT
     @Path("/{uuid}")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -148,8 +145,7 @@ public class VeiculoResource {
         return Response.ok(veiculoDtoMapper.toResponse(veiculo)).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"administrador"})
     @DELETE
     @Path("/{uuid}")
     @Operation(summary = "Desativar veiculo", description = "Executa soft delete do veiculo (isActive=false).")
@@ -161,8 +157,7 @@ public class VeiculoResource {
         return Response.noContent().build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"administrador"})
     @PATCH
     @Path("/{uuid}/reativar")
     @Operation(summary = "Reativar veiculo", description = "Reativa um veiculo previamente desativado.")

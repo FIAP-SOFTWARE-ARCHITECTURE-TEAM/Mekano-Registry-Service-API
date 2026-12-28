@@ -9,6 +9,7 @@ import com.fiap.mekano.registry.rest.dto.UpdateServicoRequest;
 import com.fiap.mekano.registry.rest.exception.ProblemDetail;
 import com.fiap.mekano.registry.rest.mapper.ServicoDtoMapper;
 import jakarta.enterprise.context.RequestScoped;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -51,8 +52,7 @@ public class ServicoResource {
         this.mapper = mapper;
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"administrador"})
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Cadastrar servico")
@@ -69,8 +69,7 @@ public class ServicoResource {
         return Response.created(location).entity(response).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"recepcionista", "mecanico", "administrador", "service:os"})
     @GET
     @Operation(summary = "Listar servicos")
     @APIResponse(responseCode = "200", description = "Lista paginada de servicos",
@@ -93,8 +92,7 @@ public class ServicoResource {
                 content, normalizedPage, normalizedSize, total, Pagination.totalPages(total, normalizedSize))).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"recepcionista", "mecanico", "administrador", "service:os"})
     @GET
     @Path("/{uuid}")
     @Operation(summary = "Buscar servico por UUID")
@@ -106,8 +104,7 @@ public class ServicoResource {
         return Response.ok(mapper.toResponse(service.findById(uuid))).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"administrador"})
     @PUT
     @Path("/{uuid}")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -124,8 +121,7 @@ public class ServicoResource {
         return Response.ok(mapper.toResponse(service.update(uuid, mapper.toCommand(request)))).build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"administrador"})
     @DELETE
     @Path("/{uuid}")
     @Operation(summary = "Desativar servico")
@@ -137,8 +133,7 @@ public class ServicoResource {
         return Response.noContent().build();
     }
 
-    // TODO: habilitar quando autenticacao entrar no escopo
-    // @RolesAllowed("admin")
+    @RolesAllowed({"administrador"})
     @PATCH
     @Path("/{uuid}/reativar")
     @Operation(summary = "Reativar servico")

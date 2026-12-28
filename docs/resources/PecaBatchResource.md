@@ -14,7 +14,7 @@
 
 > **Esse endpoint existe pois** o Supplies precisa validar e enriquecer os itens de uma requisição sem acessar o banco `mekano_registry` (banco próprio, sem FK cross-database — ADR-003). Fazer N chamadas a `GET /pecas/{uuid}` seria ineficiente; o batch resolve a validação em uma rodada. A RF14/RF15 do monólito (requisição e NF referenciando peças) é o consumo real desse contrato.
 
-> **Autenticação:** `@RolesAllowed("service:supplies-purchase")` está **comentado com `TODO`**. Hoje o endpoint interno está aberto; o contrato de serviço já está previsto.
+> **Autenticação (RN-046-4):** `@RolesAllowed("service:supplies-purchase")`. Só o token de serviço do Supplies (claim `groups` = `["service:supplies-purchase"]`) é aceito; sem token ou token inválido responde `401`, outro perfil (inclusive `administrador`) responde `403`.
 
 ---
 
